@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   build-ios:
-    runs-on: macos-14
+    # Flutter 3.50 的 iOS 侧按 Xcode 26 验证，macos-14 的镜像已不再受支持
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
