@@ -50,7 +50,7 @@ open ios/Runner.xcworkspace
 
 单平台后只有一个版本号来源：
 
-- `pubspec.yaml` → `version: 1.7.1+703`（前者 CFBundleShortVersionString，后者 CFBundleVersion）
+- `pubspec.yaml` → `version: 1.7.2+704`（前者 CFBundleShortVersionString，后者 CFBundleVersion）
 - iOS 构建自动读取 pubspec 版本，无需手动改 Info.plist。
 - Flutter SDK 版本与 App 版本是两回事：SDK 版本看 `.flutter-version`（3.50.2），App 版本看 `pubspec.yaml`。
 

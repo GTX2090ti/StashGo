@@ -52,7 +52,7 @@ need a unique one like `com.<yourid>.stashscrubber`) → select your iPhone → 
 
 Single platform, single source for the app version:
 
-- `pubspec.yaml` → `version: 1.7.1+703` (first part = CFBundleShortVersionString, second = CFBundleVersion)
+- `pubspec.yaml` → `version: 1.7.2+704` (first part = CFBundleShortVersionString, second = CFBundleVersion)
 - The iOS build reads the version from pubspec automatically; no manual Info.plist edit needed.
 - The Flutter SDK version is a separate thing: it lives in `.flutter-version` (3.50.2), while the app version lives in `pubspec.yaml`.
 

@@ -2,13 +2,14 @@
 
 StashGo 全部版本改动记录，倒序排列（最新在最前）。安装包与原始发布说明见 [Releases](https://github.com/GTX2090ti/StashGo/releases)，功能总览见 [README](README.md)。
 
-- 版本号规则：iOS 与 HarmonyOS 共用同一个 build number，两端同增。
+- 版本号规则：`pubspec.yaml` 单一 build number（v1.7.2 起不再有鸿蒙侧版本号）。
 - 时间取该版本提交 / 发布时间（`YYYY-MM-DD`）；早期若干版本未单独打 tag，标记为 `—`。
 
 ## 版本速览
 
 | 版本 | 日期 | 主题 |
 |:--|:--|:--|
+| [v1.7.2](#v172--2026-12-12) | 2026-12-12 | 转为 iOS 独享、Flutter 3.50.2、CI 修复 |
 | [v1.7.0](#v170--2026-10-28) | 2026-10-28 | 搜索提速四倍、工作室搜索修复、列表解码瘦身 |
 | [v1.6.102](#v16102--2026-10-28) | 2026-10-28 | 改名 StashGo、安全加固、筛选面板提速 |
 | [v1.6.96](#v1696--2026-10-23) | 2026-10-23 | 三语界面、集合浏览、后台批量任务、削刮写回健壮性 |
@@ -34,6 +35,16 @@ StashGo 全部版本改动记录，倒序排列（最新在最前）。安装包
 > 更早版本（v1.0–v1.6.1）：底部导航、无限滚动、移除翻页按钮、收藏、0.31.1 新排序枚举、削刮 0.31.1 字段兼容、中文本地化复制粘贴等。
 
 ---
+
+## v1.7.2 · 2026-12-12
+
+主题：**只做 iOS**，把工具链抬到当前稳定版，并修好一直红着的 iOS 流水线。本版无界面功能变更。
+
+- **iOS 独享** —— 删除 `ohos/` 工程（33 个文件）、`hap.yml` 流水线与 `setup-flutter-oh` / `setup-harmonyos-toolchain` 两个 action；`shared_preferences_ohos` 与 `local_auth_ohos`（git 引用）从依赖里移除，`pubspec.lock` 同步清理；`.gitignore` 去掉 hvigor 相关规则。历史 HAP 仍可在旧版 Release 下载，之后不再产出。
+- **Flutter 3.50.2** —— `pubspec.yaml` 约束从 `sdk: ^3.9.2` 提升到 `sdk: ^3.14.0` + `flutter: ">=3.50.2"`；新增 `.flutter-version`（3.50.2）作为唯一 SDK 版本源，Codemagic 与 GitHub Actions 都读它，不再各自用浮动的 `stable`。
+- **弃用 API 清理** —— 4 处 `Color.withOpacity(0.6)` 改为 `withValues(alpha: 0.6)`，消掉 3.50 下的弃用警告；`CardThemeData` 等组件主题命名此前已是新写法，无需迁移。
+- **CI 修复** —— `.github/workflows/ios-ipa.yml` 的 `runs-on: macos-14` 已不被支持（任务 1～2 秒即 `cancelled`，注解为 `The configuration 'macos-14-arm64-us-default' is not supported`），改为 `macos-26`；同时补上「读 `.flutter-version` 再装 SDK」的步骤。修复后一次跑通：`Xcode build done 131.5s`，产出 20.4 MB `Runner.app`，未签名 IPA 8.56 MB。
+- **仍未做** —— `material_ui` / `cupertino_ui` 迁移。3.50 只是把内置 Material 标记弃用，`flutter/material` 仍可编译，留到后续版本再动。
 
 ## v1.7.0 · 2026-10-28
 
