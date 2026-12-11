@@ -117,7 +117,7 @@ class _PluginsPageState extends State<PluginsPage> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-            color: theme.colorScheme.outlineVariant.withOpacity(0.6)),
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
