@@ -1,0 +1,77 @@
+name: StashGo
+options:
+  bundleIdPrefix: com.gtx2090ti
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  StashGo:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+      - path: Core
+      - path: Domain
+      - path: Data
+      - path: Features
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gtx2090ti.stashgo.native
+        PRODUCT_NAME: StashGo
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_EMIT_LOC_STRINGS: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: StashGo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: 需要访问局域网内的 Stash 服务器
+        NSFaceIDUsageDescription: 用于解锁已保存的服务器档案
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+
+  StashGoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: StashGo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gtx2090ti.stashgo.native.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  StashGo:
+    build:
+      targets:
+        StashGo: all
+        StashGoTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - StashGoTests

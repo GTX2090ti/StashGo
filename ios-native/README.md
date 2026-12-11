@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：设计与清单阶段。本目录暂时只有文档，没有可编译工程。**
+**当前状态：M1 代码已落地（工程骨架 + GraphQL 数据层 + 登录/多档案/Keychain），待在 Mac 上首次编译验证。** M1 的 Swift 代码在 Linux 上写成，未经过编译器与 Xcode——第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -70,6 +70,58 @@ ios-native/
 | M5 | 任务队列、扫描、生成封面与全量生成选项、插件页、刮削器包页 | 任务进度实时刷新，安装刮削器包后自动重载 |
 | M6 | 安全模式（打码 + 快照遮挡）、生物锁、外观与语言、诊断 / 网络日志 | 后台切换器里看不到内容；三语切换即时生效 |
 | M7 | 打磨：String Catalog 全量、无障碍标签、性能剖析、测试补全 | 无编译警告；冷启动到列表首屏 ≤ 1.5s（内网） |
+
+## M1 已落地的文件
+
+```
+ios-native/
+├── project.yml                      # XcodeGen：App + StashGoTests 两个 target
+├── App/
+│   ├── StashGoApp.swift             # @main + RootView（有档案进主界面，否则登录）
+│   ├── AppContainer.swift           # 设置/日志/会话装配，按超时缓存 URLSession
+│   └── Info.plist                   # 由 XcodeGen 生成，含 ATS、局域网与 FaceID 说明
+├── Core/
+│   ├── GraphQL/JSONValue.swift      # 变量用的最小 JSON 类型（Sendable）
+│   ├── GraphQL/StashError.swift     # 6 类可展示错误，单独识别 401/403
+│   ├── GraphQL/GraphQLTransport.swift  # 一次 POST，不含重试
+│   ├── Network/NetLog.swift         # 环形日志 200 条，不记 API Key
+│   ├── Storage/KeychainStore.swift  # AfterFirstUnlockThisDeviceOnly
+│   ├── Storage/SettingsStore.swift  # 档案 JSON + 偏好，同步载入
+│   └── Support/URLNormalizer.swift  # 对齐 Flutter normalizeBase
+├── Domain/ServerProfile.swift       # 档案、AddrSlot、Appearance
+├── Data/StashAPI.swift              # actor：选路 + 换槽重试一次 + version()
+├── Features/
+│   ├── Login/{LoginModel,LoginView}.swift
+│   ├── Home/HomeView.swift          # 连接诊断：版本、当前地址、延迟
+│   └── Settings/SettingsView.swift  # 外观、隐私开关、超时、档案、存储状态
+└── Tests/                           # Swift Testing：地址、JSON、传输、Keychain、设置
+```
+
+## 在 Mac 上首次编译
+
+前置：macOS 26 + Xcode 26 + `brew install xcodegen`。
+
+```bash
+cd ios-native
+xcodegen generate                    # 生成 StashGo.xcodeproj
+open StashGo.xcodeproj
+```
+
+- 真机运行前，在 target `StashGo` → Signing & Capabilities 里选自己的 Team（`project.yml` 里 `DEVELOPMENT_TEAM` 故意留空）。
+- 命令行自测（模拟器即可，Keychain 与 URLProtocol 测试都能跑）：
+
+```bash
+xcodebuild test \
+  -project StashGo.xcodeproj \
+  -scheme StashGo \
+  -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+- 只编译不测：`xcodebuild -project StashGo.xcodeproj -scheme StashGo -destination 'generic/platform=iOS' build`
+- 目前没有 `#Preview`：预览会连带编译依赖注入，M1 先保证「零编译风险」优先，M2 补页面时一起加。
+
+M1 验收（真机）：填内网地址 + API Key → 看到 Stash 版本号 → 杀掉 App 重开仍是已登录状态 → 关掉 Wi-Fi 改成外网地址能自动切过去。
+
 
 ## 本轮之后的第一步
 
