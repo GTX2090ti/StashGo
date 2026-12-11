@@ -112,6 +112,7 @@ Local builds, on-device signing and re-signing steps are in [BUILD_IOS_EN.md](BU
 | `.flutter-version` | Pinned Flutter SDK version, shared by local builds and CI |
 | `codemagic.yaml` / `.github/workflows/` | The two iOS cloud pipelines |
 | `BUILD_IOS_*.md` | Local build and IPA packaging details |
+| `ios-native/` | Native iOS implementation (SwiftUI / iOS 26) — architecture and migration map, see [ios-native/README.md](ios-native/README.md) |
 | `CHANGELOG.md` | Per-version change log |
 
 ## Versioning and platforms

@@ -112,6 +112,7 @@ flutter build ios --release --no-codesign
 | `.flutter-version` | 钉住的 Flutter SDK 版本，本地与 CI 共用 |
 | `codemagic.yaml` / `.github/workflows/` | 两条 iOS 云端构建流水线 |
 | `BUILD_IOS_*.md` | iOS 本地构建与 IPA 打包详解 |
+| `ios-native/` | 原生 iOS 实现（SwiftUI / iOS 26）的架构与迁移清单，见 [ios-native/README.md](ios-native/README.md) |
 | `CHANGELOG.md` | 逐版本改动记录 |
 
 ## 版本与平台

@@ -1,0 +1,179 @@
+# 功能迁移对照表
+
+本文是 Flutter 版（`lib/`）到原生版（`ios-native/`）的逐项对照与进度台账。每完成一项，把「状态」从 `未开始` 改为 `已实现` / `已验证`（真机跑通）。
+
+**口径**：一项功能算「对齐」，是指同一份 Stash 库上，原生版与 Flutter 版显示同样的数据、同样的字段、同样的写回结果；视觉与控件不要求一致（原生版按 iOS 习惯重做）。
+
+## 总量
+
+| 维度 | Flutter 版 | 原生目标 |
+|---|---|---|
+| 代码 | 21,059 行 Dart（api 2,632 / pages 13,659 / models 912 / widgets 1,395 / settings 565 / l10n 1,549） | 预计 16～22k 行 Swift（估算，按 M1–M6 交付后复尺） |
+| 页面 | 39 个 `pages/*.dart` + 5 个 `widgets/*.dart` | `Features/` 下同数量模块 |
+| GraphQL | 40 个操作（23 查询 + 17 变更） | `Data/StashAPI` 40 个方法一一对应 |
+| 模型 | 17 个类 | `Domain` 17 个 `struct` |
+| 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
+
+## 一、GraphQL 操作 → StashAPI
+
+原生版方法名保持与操作名同构，便于对照 Flutter 的 `stash_api.dart`。
+
+### 查询（23）
+
+| 操作 | 原生方法 | 用途 | 优先级 |
+|---|---|---|---|
+| `FindScenes` | `findScenes(filter:sort:)` | 短片列表 / 搜索 | P0 |
+| `FindScene` | `scene(id:)` | 短片详情 | P0 |
+| `SearchIds` | `searchIds(...)` | 「只查 id」算精确 count | P0 |
+| `FindPerformers` | `findPerformers(...)` | 演员列表 | P1 |
+| `FindPerformer` | `performer(id:)` | 演员详情（全字段 + 折叠分组） | P1 |
+| `FindStudios` | `findStudios(...)` | 工作室列表 | P1 |
+| `FindStudio` | `studio(id:)` | 工作室详情（上级 / 子工作室） | P1 |
+| `FindStudioByName` | `studio(named:)` | 写回时按名复用，避免重名新建 | P1 |
+| `FindTags` | `findTags(...)` | 标签列表 | P1 |
+| `FindTag` | `tag(id:)` | 标签详情 + 相关短片 | P1 |
+| `FindTagByName` | `tag(named:)` | 写回时按名复用 | P1 |
+| `FindGroups` | `findGroups(...)` | 集合列表 | P1 |
+| `FindGroup` | `group(id:)` | 集合详情 | P1 |
+| `SceneGroups` | `sceneGroups(sceneID:)` | 短片所属集合 | P1 |
+| `FindDuplicateScenes` | `duplicateScenes(distance:)` | 去重（phash 距离） | P1 |
+| `ScrapeSingleScene` | `scrapeScene(fragmentID:source:)` | 片段刮削 | P1 |
+| `ScrapeSceneURL` | `scrapeScene(url:)` | URL 刮削 | P1 |
+| `ScrapeSinglePerformer` | `scrapePerformer(fragmentID:source:)` | 演员片段刮削 | P1 |
+| `ScrapePerformerURL` | `scrapePerformer(url:)` | 演员 URL 刮削 | P1 |
+| `ScrapeSingleStudio` | `scrapeStudio(fragmentID:source:)` | 工作室刮削 | P1 |
+| `ListScrapers` | `scrapers()` | 已装刮削器 + box 列表 | P1 |
+| `InstalledPkgs` | `installedPackages()` | 刮削器包：已装 | P2 |
+| `AvailablePkgs` | `availablePackages(source:)` | 刮削器包：索引可装 | P2 |
+
+### 变更（17）
+
+| 操作 | 原生方法 | 用途 | 优先级 |
+|---|---|---|---|
+| `UpdateScene` | `updateScene(_:)` | 短片编辑（只提交差异） | P0 |
+| `BulkSceneUpdate` | `bulkUpdateScenes(ids:input:)` | 批量收藏 / 评分 / 标签 / 工作室 / 演员（每 100 个分块） | P0 |
+| `SceneAddPlay` | `addPlay(sceneID:)` | 标记已看 | P0 |
+| `SceneResetPlayCount` | `resetPlays(sceneID:)` | 清零已看次数 | P0 |
+| `SceneMerge` | `mergeScenes(destination:sources:)` | 合并短片 | P1 |
+| `DestroyScene` | `deleteScene(id:)` | 删除短片（需二次确认） | P1 |
+| `CreatePerformer` | `createPerformer(_:)` | 新建演员 | P1 |
+| `UpdatePerformer` | `updatePerformer(_:)` | 演员编辑 | P1 |
+| `DestroyPerformer` | `deletePerformer(id:)` | 删除演员 | P1 |
+| `PerformerMerge` | `mergePerformers(destination:sources:)` | 演员合并 | P1 |
+| `CreateStudio` | `createStudio(_:)` | 新建工作室 | P1 |
+| `UpdateStudio` | `updateStudio(_:)` | 工作室编辑 | P1 |
+| `DestroyStudio` | `deleteStudio(id:)` | 删除工作室 | P1 |
+| `CreateTag` | `createTag(_:)` | 新建标签 | P1 |
+| `GroupCreate` | `createGroup(_:)` | 新建集合 | P1 |
+| `GroupUpdate` | `updateGroup(_:)` | 集合编辑（增删短片） | P1 |
+| `InstallPkgs` | `installPackages(_:)` | 安装刮削器包（异步任务，轮询 job） | P2 |
+
+> 另有 8 个非 GraphQL 的 REST 辅助（`version`、`metadataScan`、`generate`、`generateCovers`、`identifyScenes`、`clean`、`autoTag`、`jobQueue`、`plugins`、`reloadScrapers`），原生版同样走 REST + 轮询，对齐 Flutter 的行为即可。
+
+## 二、模型 → Swift 类型
+
+| Flutter | Swift | 备注 |
+|---|---|---|
+| `Scene` | `struct Scene` | 含 `paths`、`files`、`performers`、`tags`、`studio`、`groups` |
+| `ScenePaths` / `SceneFile` | `struct ScenePaths` / `SceneFile` | 多文件、默认文件 |
+| `Performer` | `struct Performer` | 0.31.1 全字段（身高 / 三围 / alias_list / 生涯起止等） |
+| `Studio` | `struct Studio` | 含 `parent` / `child_studios` |
+| `Tag` | `struct Tag` | |
+| `Group` | `struct Group` | 集合 |
+| `FindResult<T>` | `struct FindResult<Item>` | `count` + `items`，count 必须是精确并集 |
+| `SceneFilterState` | `struct SceneFilter` | 筛选条件（评分 / 日期 / 时长 / 收藏 / 工作室 / 演员 / 标签） |
+| `Scraper` | `struct Scraper` | 本地刮削器与 box |
+| `StashBoxInfo` | `struct StashBox` | |
+| `ScrapedScene` / `ScrapedPerformer` / `ScrapedStudio` / `ScrapedTag` | 同名 `struct` | 刮削候选，字段全可选 |
+| `ScraperPkg` / `PackageSource` | `struct ScraperPackage` / `PackageSource` | 参数化包类型 |
+
+约定：**服务端字段一律 `Optional`**，解码失败不整页崩（Flutter 版靠 introspection 裁剪规避，原生版两层保险：可选 + 裁剪）。
+
+## 三、页面 → Features 模块
+
+| Flutter 文件 | 原生模块 | 作用 | 优先级 |
+|---|---|---|---|
+| `main.dart` | `App/StashGoApp` | 根视图、主题、语言、锁屏拦截 | P0 |
+| `home_page.dart` | `App/HomeTabs` | 四标签：短片 / 收藏 / 资料库 / 设置 | P0 |
+| `login_page.dart` | `Features/Login` | 地址 + API Key 登录、测试连接 | P0 |
+| `scene_list_page.dart` | `Features/SceneList` | 双排横版卡片、无限滚动、多选批量 | P0 |
+| `scene_filter_sheet.dart` | `Features/SceneList/FilterSheet` | 筛选面板（多选 + 搜索） | P0 |
+| `scene_detail_page.dart` | `Features/SceneDetail` | 封面、信息、文件区、操作入口 | P0 |
+| `scene_edit_page.dart` | `Features/SceneEdit` | 编辑（只提交差异） | P0 |
+| `settings_page.dart` | `Features/Settings` | 外观 / 语言 / 安全模式 / 生物锁 / 关于 | P0 |
+| `server_settings_page.dart` | `Features/Settings/Server` | 多档案、内网 / 外网地址、测试连接 | P0 |
+| `adaptive_grid.dart` | `Core/Support/AdaptiveGrid` | 自适应列数 | P0 |
+| `favorites_page.dart` | `Features/Favorites` | 三子页：短片 / 演员 / 工作室 | P1 |
+| `library_page.dart` | `Features/Library` | 资料库四子页：标签 / 演员 / 工作室 / 集合 | P1 |
+| `tags_page.dart` | `Features/Tag/TagList` | 标签浏览 | P1 |
+| `tag_detail_page.dart` | `Features/Tag/TagDetail` | 标签详情 + 相关短片 | P1 |
+| `performer_list_page.dart` | `Features/Performer/PerformerList` | 演员列表 | P1 |
+| `performer_detail_page.dart` | `Features/Performer/PerformerDetail` | 六组折叠表单展示 | P1 |
+| `performer_edit_page.dart` | `Features/Performer/PerformerEdit` | 编辑 | P1 |
+| `performer_create_page.dart` | `Features/Performer/PerformerCreate` | 新建 | P1 |
+| `performer_form.dart` | `Features/Performer/PerformerForm` | 编辑与新建共用表单 | P1 |
+| `performer_merge_page.dart` | `Features/Performer/PerformerMerge` | 多选源演员并入 | P1 |
+| `studio_list_page.dart` | `Features/Studio/StudioList` | 工作室列表 | P1 |
+| `studio_detail_page.dart` | `Features/Studio/StudioDetail` | 上级 / 子工作室、相关短片 | P1 |
+| `studio_edit_page.dart` | `Features/Studio/StudioEdit` | 编辑 | P1 |
+| `studio_create_page.dart` | `Features/Studio/StudioCreate` | 新建 | P1 |
+| `studio_form.dart` | `Features/Studio/StudioForm` | 共用表单 | P1 |
+| `groups_page.dart` | `Features/Group/GroupList` | 集合列表（名称 / 日期 / 短片数 / 评分排序） | P1 |
+| `group_detail_page.dart` | `Features/Group/GroupDetail` | 集合详情 | P1 |
+| `group_create_page.dart` | `Features/Group/GroupCreate` | 新建集合（全字段） | P1 |
+| `scrape_page.dart` | `Features/Scrape` | 三模式刮削、预览、写回 | P1 |
+| `identify_page.dart` | `Features/Identify` | 批量识别（源 + 文件夹多选） | P1 |
+| `merge_page.dart` | `Features/Scene/SceneMerge` | 搜索并合并短片 | P1 |
+| `duplicate_page.dart` | `Features/Duplicates` | 去重列表 + 多选合并 | P1 |
+| `stats_page.dart` | `Features/Stats` | 媒体库汇总指标 | P1 |
+| `stash_tasks_page.dart` | `Features/Tasks` | 扫描 / 生成 / 清理任务进度 | P2 |
+| `plugins_page.dart` | `Features/Plugins` | 插件列表、启停、任务数 | P2 |
+| `scraper_packages_page.dart` | `Features/ScraperPackages` | 包列表 / 搜索安装 / 进度 | P2 |
+| `diagnostics_page.dart` | `Features/Diagnostics` | 档案 / 选路 / 延迟 / 版本 | P2 |
+| `net_log_page.dart` | `Features/NetLog` | 请求日志（脱敏） | P2 |
+| `releases_page.dart` | `Features/Releases` | 拉 GitHub Releases 列表 | P2 |
+| `lock_page.dart` | `Features/Lock` | 生物锁 / 手动锁 / 失败出口 | P1（M6） |
+
+## 四、基础设施与组件
+
+| Flutter | 原生 | 说明 | 优先级 |
+|---|---|---|---|
+| `api/stash_api.dart`（2,632 行含 4 文件） | `Data/StashAPI` + `Core/GraphQL` | 请求构造、字段裁剪、错误映射 | P0 |
+| `api/filter_options_cache.dart` | `Data/FilterOptionsCache` | 筛选选项单次拉取 + 缓存 | P0 |
+| `api/net_health.dart` | `Core/Network/NetRouter` | 内网 / 外网选路、延迟探测、20s 冷却 | P0 |
+| `api/net_log.dart` | `Core/Network/NetLog` | 环形日志（200 条，脱敏） | P2 |
+| `settings/app_settings.dart` | `Core/Storage/SettingsStore` | 档案、外观、语言、安全模式、生物锁、槽位 | P0 |
+| `settings/secure_store.dart` | `Core/Storage/Keychain` | API Key 存储 + 降级标记 | P0 |
+| `tasks/batch_task_center.dart` | `Data/BatchTaskCenter`（actor） | 串行队列 + 6 路并发 + 3 次失败中止 | P0 |
+| `widgets/common.dart`（9 个组件） | `Features/Shared/*` | `AuthImage`→`RemoteImage`、`SectionTitle`/`FoldSection`/`InfoRow`/`StatusView` 等 | P0 |
+| `widgets/batch_task_button.dart` | 工具栏任务按钮 | 进度 / 取消 / 清理 | P0 |
+| `widgets/server_switcher.dart` / `slot_badge.dart` | 工具栏档案切换 + 槽位徽标 | 显示当前内 / 外网与延迟 | P0 |
+| `widgets/zh_toolbar.dart` | — | **不迁移**：当初为鸿蒙系统粘贴菜单失效而自绘，iOS 用系统文本选择菜单 | — |
+| `l10n/*.dart`（695 条 × 3） | `Resources/Localizable.xcstrings` | 按里程碑增量导入 | P0 起 |
+
+## 五、明确的取舍
+
+| 项 | 决定 | 理由 |
+|---|---|---|
+| 视频播放 | 不做 | Flutter 版也没有播放器，看片走 Web UI / 外部播放器 |
+| 自绘 Material 视觉 | 不做 | 原生版用系统控件 + Liquid Glass 材质；`Card`/`Chip` 的阴影与圆角体系不照搬 |
+| `zh_toolbar` 自绘选择菜单 | 不做 | 系统文案菜单可用，自绘属于鸿蒙遗留 |
+| 鸿蒙相关分支 | 不做 | Flutter 侧已于 v1.7.2 移除 |
+| SwiftData | 不用 | 档案只有几个、偏好十几项，JSON + `UserDefaults` 更可控 |
+| 第三方依赖 | 不引 | 图片缓存、GraphQL、Keychain 都用系统框架自建，编译风险最低 |
+| 主题自定义色 | 保留 | Flutter 版有三模式主题；原生版用 `.preferredColorScheme` + 少量语义色，不搞完整调色板 |
+
+## 六、P0 验收清单
+
+逐条在真机上对照 Flutter 版，全部通过才算 M2 完成。
+
+- [ ] 输入内网地址 + API Key 能登录，错误密钥给出可读提示而不是原文报错
+- [ ] 内网 / 外网两地址都填时，断开 Wi-Fi 能自动切到外网（诊断页能看到切换原因与新延迟）
+- [ ] 短片列表首屏 60 条可见封面，滚动到底自动加载下一页，返回列表保持原位置
+- [ ] 合并搜索（标题 + 演员 + 标签 + 工作室）结果与 Flutter 版一致，页码总数与 Flutter 版相同
+- [ ] 筛选面板多选后列表即时刷新，筛选条件可清空
+- [ ] 详情页封面不裁切，文件区路径可复制，多文件能设默认
+- [ ] 编辑只提交改动字段；清空某字段后服务端真的变空
+- [ ] 多选批量收藏 / 评分 / 标签后，切到 Web UI 复核结果一致
+- [ ] 背景切到多任务界面时看不到缩略图内容（安全模式开启时）
+- [ ] 冷启动后网络超时设置仍是用户设定值（不是默认 10s/15s）

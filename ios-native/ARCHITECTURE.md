@@ -1,0 +1,216 @@
+# 架构设计（草案）
+
+目标：一个可以在 iOS 26 上用系统能力做到「原生手感」的 Stash 客户端，同时把 Flutter 版踩过的坑在设计阶段就堵住。
+
+## 1. 分层
+
+```
+App ──► Features ──► Data ──► Core
+                      │         │
+                      └──► Domain（模型，无依赖）
+```
+
+| 层 | 职责 | 禁止 |
+|---|---|---|
+| `Domain` | `Scene` / `Performer` / `Studio` / `Tag` / `Group` / `File` 等值类型 | 引用 SwiftUI、URLSession、Keychain |
+| `Core` | GraphQL 编解码、网络、Keychain、文件、图片缓存、格式化 | 知道具体页面 |
+| `Data` | `StashAPI`（40 个操作）、筛选选项缓存、任务队列 | 直接碰 UI 状态 |
+| `Features` | 每个页面一个 `View` + `@Observable` 的 `Model` | 直接发原始 GraphQL 字符串 |
+| `App` | 依赖装配、根路由、锁屏拦截 | 业务逻辑 |
+
+依赖注入用 `Environment`：`App` 构造 `StashAPI` / `SettingsStore` / `ImageCache`，向下注入协议，测试时替换 mock。
+
+## 2. GraphQL 客户端
+
+Flutter 版的做法值得照抄的部分：**不写死字段**。它用 introspection 查 `mutationFields` / `inputFields`，按服务端实际支持的字段裁剪请求，从而同时兼容 0.31.x 的多个小版本。原生版沿用这个思路。
+
+```swift
+protocol GraphQLClient: Sendable {
+    func query<Variables: Encodable & Sendable, Response: Decodable & Sendable>(
+        _ operation: GraphQLOperation<Variables, Response>
+    ) async throws -> Response
+}
+
+struct GraphQLOperation<Variables: Encodable & Sendable, Response: Decodable & Sendable>: Sendable {
+    let document: String          // 静态片段，字段由 FieldSet 在运行时拼接
+    let variables: Variables
+    let requires: FieldRequirement? // 依赖 introspection 时才裁剪
+}
+```
+
+要点：
+
+- **端点**：单一 `POST {baseUrl}/graphql`，头部 `ApiKey: <key>`（对齐 Flutter 版，不用 Authorization）。
+- **错误映射**：把 GraphQL `errors[]`、HTTP 状态、解码失败映射成 `StashError`（`.unauthorized` / `.notImplemented` / `.timeout` / `.decoding(message)` / `.server(message)`），UI 层只处理枚举，不解析原文。
+- **裁剪缓存**：`FieldSet` 结果（如 `performerFields`、`studioFields`、`mutationFields`）按「档案 + 地址 + 密钥」缓存；**这是 Flutter 版 1.7.1 修过的 bug**（每次 rebuild 都重发一次 introspection 请求），原生版在 `App` 装配时加载一次即可。
+- **超时**：`URLSessionConfiguration.timeoutIntervalForRequest = 10s`、`...ForResource = 15s`，且**在 App 启动时从存储载入用户设置**，不放在内存默认值里（Flutter 版 1.2.14 的修复点）。
+- **请求日志**：`NetLog` 环形缓冲区（最近 200 条），诊断页可看方法、耗时、状态、错误摘要，不记 API Key。
+
+## 3. 网络选路（NetHealth）
+
+Flutter 版的行为，原生版照做：
+
+- 每个档案有 `lanUrl` 与 `wanUrl` 两个 slot，当前生效 slot 与最近一次切换原因可查。
+- 探测：对 `version` 接口发轻量请求，记录毫秒延迟；连续失败累计到阈值后自动重测两条路，20 秒冷却避免抖动。
+- 手动锁定地址时**不自动切换**，只在诊断页提示。
+- 选路状态与延迟写进诊断页，`lastLatencyMs` 之类的数字要真实，不做假数据。
+
+实现：一个 `actor NetRouter`，内部 `slots: [AddrSlot: SlotState]`，`func endpoint() async throws -> URL` 根据当前 slot 返回；切换时通过 `AsyncStream` 通知 UI 更新徽标。
+
+## 4. 存储
+
+| 数据 | 位置 | 说明 |
+|---|---|---|
+| 档案列表（名称、lan/wan 地址、地址前缀） | `Application Support/profiles.json` | 原子写（写临时文件 + `replaceItemAt`） |
+| API Key | Keychain，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | 不出现在 JSON 里；删除档案时同步删条目 |
+| 偏好（外观、语言、安全模式、生物锁、当前档案、手动锁定） | `UserDefaults` | 键名沿用 Flutter 版的语义（`safe_mode` 等），便于两版共存时对照 |
+| 图片 | `URLCache` + 内存 LRU | 上限 200 MB，超出按 LRU 淘汰 |
+
+**降级路径**：Keychain 写入失败（模拟器/企业环境偶发）时不阻塞登录，标记 `storageAvailable = false`，设置页显示「当前以非安全方式保存」——这不是可选项，Flutter 版正是靠它保证功能不坏。
+
+## 5. 并发与批量任务
+
+Flutter 版 `BatchTaskCenter` 的语义要在 Swift 里重建成类型安全的版本：
+
+- 队列串行出任务，**单个任务内部 6 路并发**（`withThrowingTaskGroup`）。
+- 连续 3 次失败则中止该任务，保留已选集合，不静默丢用户操作。
+- 支持取消（`Task.cancel`）、进度 `bump(done:failed:)`、完成后清理。
+- UI 只读 `@Observable` 的 `TaskCenter`，列表刷新由完成事件驱动（静默刷新 + 保持滚动位置）。
+
+```swift
+actor BatchTaskCenter {
+    struct Task: Identifiable, Sendable {
+        let id: UUID
+        var title: String
+        var done: Int
+        var failed: Int
+        var status: Status   // queued / running / done / aborted
+    }
+    func enqueue(_ work: @Sendable @escaping (Task.ID) async throws -> Void) -> UUID
+    func cancel(_ id: UUID)
+}
+```
+
+## 6. 列表与图片
+
+- 双排横版卡片：`LazyVGrid`（自适应列数，宽屏两列固定、竖屏两列）或 `ScrollView` + `LazyVStack` 分页块。
+- 无限滚动：最后 5 个元素出现时预取下一页；**返回保持位置**靠 `ScrollPosition` 保存与恢复（Flutter 版在这上面花过两次修复成本）。
+- 图片：请求时带尺寸参数（Stash 支持按宽度取图），解码前降采样到卡片实际像素，避免整张原图进内存。
+- 搜索：标题 / 路径 / 详情 + 演员 + 标签 + 工作室四路并行（`async let`），合并去重后按需补齐；结果按「档案 + 关键词 + 排序 + 方向 + 筛选」缓存 60 秒，任何写操作使其失效——**这是 Flutter v1.7.0 的性能核心，不要退化成串行**。
+- 精确总数：`count` 用「只查 id」的全量请求算并集，不能把四路 count 相加（会虚高，分页页码错乱）。
+
+## 7. 安全
+
+| 机制 | 原生做法 |
+|---|---|
+| 安全模式打码 | 单层模糊（不要叠在清晰原图上，Flutter 版曾因两层叠加导致边缘漏内容），长按临时解除 |
+| 后台快照遮挡 | `scenePhase == .inactive` 时立即盖上遮罩，验证通过才撤；不能等 `.background` |
+| 生物锁 | `LocalAuthentication`，面容优先、指纹回退；不可用时给「重新检测 / 关闭保护并进入」两个出口，不允许永久锁死 |
+| 解锁状态 | 进程内有效，冷启动或手动锁定时失效；`manualLock` 与自动锁分开记录 |
+| 错误展示 | release 下不渲染异常原文，只显示本地化摘要 + 错误码 |
+
+## 8. 导航与状态
+
+```swift
+enum Route: Hashable {
+    case scene(id: String), sceneEdit(id: String), scrapeScene(id: String)
+    case performer(id: String), performerEdit(id: String), performerMerge(into: String)
+    case studio(id: String), tag(id: String), group(id: String)
+    case tasks, plugins, scraperPackages, stats, diagnostics, netLog, settings
+}
+
+@Observable final class Router {
+    var path: [Route] = []
+    func push(_ r: Route) { path.append(r) }
+}
+```
+
+- `NavigationStack(path:)` + `Route` 枚举，替代 Flutter 里的 `Navigator.push`；深度可序列化，便于恢复。
+- 多选批量：用 `Set<String>` 的 `SelectionState`，与列表滚动解耦（Flutter 版这里是状态耦合最重的地方）。
+- 页面级状态一律 `@Observable` class，用 `@State` 持有，不搞全局单例（`AppSettings` 除外，它需要被锁屏、主题、语言同时观察）。
+
+## 9. 本地化
+
+- String Catalog（`.xcstrings`），三种语言：`zh-Hans`、`en`、`ja`。Flutter 侧 695 条文案，迁移时先导 P0 页面（登录、短片、设置）的词条，其余按里程碑补。
+- 复数与日期用 `FormatStyle`，不要手写 `"N 岁"` 的拼接：`age.formatted(.number)` + 本地化模板。
+- 语言切换后根视图重建（`id(Locale)`），与 Flutter 版 `ValueKey('root-...')` 的做法等价。
+
+## 10. 设计语言
+
+- 优先系统控件与材质：列表、表单、`.searchable`、`.refreshable`、`NavigationStack` 工具栏、`ContentUnavailableView`。
+- iOS 26 的 Liquid Glass 材质用作工具栏与浮层背景，**不要**自绘卡片阴影去模仿 Material 的 `Card`（Flutter 版是 `CardThemeData` + `RoundedRectangleBorder`，那套视觉在 iOS 上不成立）。
+- 触觉反馈：收藏、批量完成、锁定失败用 `UIImpactFeedbackGenerator` / `UINotificationFeedbackGenerator`。
+
+## 11. 测试
+
+- `Domain`：纯解码测试，用固定 JSON（从 Flutter 版测试里取样本）。
+- `Data`：`GraphQLClient` 协议注入 stub，验证字段裁剪、错误映射、任务并发上限与中止条件。
+- `Core`：Keychain 用内存替身；文件存储测原子写与损坏恢复。
+- 不用 UI 测试兜底核心逻辑——Flutter 版 39 个页面里没有 widget test 也活得好好的，但数据层的回归必须挡住。
+
+## 12. 要复用的教训（来自 Flutter 版 CHANGELOG）
+
+| 曾经的坑 | 原生设计对策 |
+|---|---|
+| 工作室名搜索 422：0.31 的 `SceneFilterType` 没有 `studio_id`，正确是 `studios` + `INCLUDES` | 请求构造层统一从 introspection 取字段，**编译期不允许硬编码筛选键** |
+| 合并搜索 `count` 虚高导致页码错乱 | count 走「只查 id」全量并集 |
+| 冷启动后网络超时设置丢失 | 设置在 `App.init` 里同步载入，再建任何 `URLSession` |
+| 后台快照漏内容 | `scenePhase` 的 `.inactive` 阶段就遮挡 |
+| 锁屏 fail-open（路由未就绪时提前置位） | 锁状态只由「已解锁」单调推进，路由就绪前不判定通过 |
+| 设置页每次 rebuild 重发 introspection | 缓存键 = 档案 + 地址 + 密钥，写入处单一 |
+| 削刮写回把已有标签冲掉（服务端 `tag_ids` 全量替换） | 写回前客户端做并集，单测覆盖 |
+| 名字冲突导致整次写回失败 | 冲突只跳过该字段，其余照常提交 |
+
+## 13. 风险与未知
+
+- **无法在本机编译**：我这边是 Linux，没有 Xcode 26 / iOS SDK。所有代码交付都需你在 Mac 上 `xcodegen generate && xcodebuild` 验证；我会把工程定义写成可审的 `project.yml`，减少「打不开工程」这类问题。
+- **iOS 26 API 细节**：Liquid Glass 相关 API 的最终签名以你本机 SDK 为准，文档里只写方向，不写死调用。
+- **Stash 版本差异**：0.31.0 / 0.31.1 / 未来 0.32 的字段差异靠 introspection 兜，但**降级路径必须在有旧版本服务器时实测**，我这里造不出环境。
+- **性能未知**：图片缓存与无限滚动的实际表现要真机 profile，设计目标（首屏 200 条不掉帧）需在 M2 用 Instruments 验证。
+
+## 14. project.yml 草案
+
+```yaml
+name: StashGo
+options:
+  bundleIdPrefix: com.gtx2090ti
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""          # 本机填自己的 Team
+targets:
+  StashGo:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Core
+      - path: Domain
+      - path: Data
+      - path: Features
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gtx2090ti.stashgo.native
+        INFOPLIST_KEY_CFBundleDisplayName: StashGo
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+    info:
+      path: App/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: 需要访问局域网内的 Stash 服务器
+        NSFaceIDUsageDescription: 用于解锁已保存的服务器档案
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true    # 内网 HTTP 与自签名 HTTPS
+  StashGoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: StashGo
+```
+
+下一步按 [FEATURE_MAP.md](FEATURE_MAP.md) 的 P0 顺序落代码，M1 结束前不碰 UI 细节。
