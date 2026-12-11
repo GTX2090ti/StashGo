@@ -1,14 +1,14 @@
 # StashGo iOS Build Guide
 
-This project is the cross-platform Flutter source (iOS / HarmonyOS) of StashGo.
+This project is the Flutter iOS source of StashGo (iOS-only since v1.7.1).
 Below are the steps to build the iOS version on a Mac.
 
 ## 1. Prerequisites (on macOS)
 
 - macOS 13+ (Ventura or later)
 - Xcode 15+ (from App Store; accept the license and install command-line tools on first run)
-- Flutter SDK (≥ 3.24; this project requires Dart ^3.9.2)
-  - Install: `git clone -b stable https://github.com/flutter/flutter.git ~/flutter`, add `~/flutter/bin` to PATH, then run `flutter doctor`
+- Flutter SDK **3.50.2** (ships Dart 3.14.2; the version is pinned in `.flutter-version` at the repo root, and `pubspec.yaml` requires `flutter: ">=3.50.2"` / `sdk: ^3.14.0`)
+  - Install: `git clone -b stable https://github.com/flutter/flutter.git ~/flutter`, check out the `3.50.2` tag, add `~/flutter/bin` to PATH, then run `flutter doctor` and verify the version
 - CocoaPods: `sudo gem install cocoapods` (or `brew install cocoapods`)
 - An Apple ID (required for running on a real device; a paid developer account ($99/yr) is required for App Store release)
 
@@ -50,16 +50,20 @@ need a unique one like `com.<yourid>.stashscrubber`) → select your iPhone → 
 
 ## 5. Version number
 
-After the repository merge there is a single source for the version:
+Single platform, single source for the app version:
 
-- `pubspec.yaml` → `version: 1.6.90+690` (first part = CFBundleShortVersionString, second = CFBundleVersion)
+- `pubspec.yaml` → `version: 1.7.1+703` (first part = CFBundleShortVersionString, second = CFBundleVersion)
 - The iOS build reads the version from pubspec automatically; no manual Info.plist edit needed.
-- The local HarmonyOS build reads the pubspec of its own build workspace — set that one to the same version and build number when bumping, otherwise the HAP and IPA drift apart.
+- The Flutter SDK version is a separate thing: it lives in `.flutter-version` (3.50.2), while the app version lives in `pubspec.yaml`.
 
-## 5.1 Cloud build (Codemagic)
+## 5.1 Cloud build (Codemagic / GitHub Actions)
 
-Releases are actually built on Codemagic (config in `codemagic.yaml`, `flutter: stable` + `xcode: latest`, artifact = unsigned IPA).
-Note: **pushing `main` does not trigger a build** — trigger it from the dashboard and poll the returned build id; don't read "the latest build" as yours.
+Both channels install the same SDK version from `.flutter-version`:
+
+- Codemagic: config in `codemagic.yaml` (`flutter: 3.50.2` + `xcode: latest`), artifact = unsigned IPA.
+- GitHub Actions: `.github/workflows/ios-ipa.yml`, runs on push to `main` or manual dispatch, artifact `StashGo-iOS-v<version>-unsigned.ipa`.
+
+In the Codemagic dashboard a queued build may still need to be triggered by hand — poll the returned build id rather than reading "the latest build" as yours.
 
 ## 6. App icon
 

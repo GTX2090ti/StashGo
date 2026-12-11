@@ -5,9 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// ApiKey 的安全存储。
 ///
 /// iOS 走 Keychain（flutter_secure_storage），apiKey 不再写进 SharedPreferences
-/// 明文 plist。HarmonyOS 没有该插件的实现（插件被工具链过滤、调用会抛
-/// MissingPluginException），此时自动回退到 SharedPreferences —— 安全性等同旧版，
-/// 但保证功能不坏。[isSecure] 供设置页提示当前实际档位。
+/// 明文 plist。插件不可用时（如 Keychain 读取抛 MissingPluginException 等）自动回退到
+/// SharedPreferences —— 安全性等同旧版，但保证功能不坏。[isSecure] 供设置页提示当前实际档位。
 class SecureStore {
   SecureStore._();
 

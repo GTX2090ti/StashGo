@@ -293,15 +293,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.6.1"
-  local_auth_ohos:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: main
-      resolved-ref: "04eb26e8040bf509158d2502771a6663ca8fa83a"
-      url: "https://github.com/GTX2090ti/local_auth_ohos.git"
-    source: git
-    version: "1.0.0"
   local_auth_platform_interface:
     dependency: transitive
     description:
@@ -486,14 +477,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.4.1"
-  shared_preferences_ohos:
-    dependency: "direct main"
-    description:
-      name: shared_preferences_ohos
-      sha256: "4f143582552822b4198491a5ddfa066e3e2658d646a8e55302267e77379f00d0"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "2.2.0"
   shared_preferences_platform_interface:
     dependency: transitive
     description:

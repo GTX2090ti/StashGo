@@ -44,24 +44,5 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# HarmonyOS / hvigor build artifacts
-ohos/.hvigor/
-ohos/.codegenie/
-ohos/HoKit/
-ohos/.cxx/
-ohos/.ohpm/
-ohos/oh_modules/
-ohos/entry/oh_modules/
-ohos/entry/libs/
-ohos/entry/build/
-ohos/entry/.preview/
-ohos/entry/src/main/resources/rawfile/flutter_assets/
-ohos/.port_backup/
-.port_backup/
-ohos/node_modules/
-ohos/local.properties
-ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets
-
 # 构建产物不入库（走 GitHub Release）
 *.ipa
-*.hap

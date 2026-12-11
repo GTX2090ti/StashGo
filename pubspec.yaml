@@ -1,10 +1,12 @@
 name: stash_scrubber_flutter
-description: Stash media server client (Flutter, iOS / HarmonyOS).
+description: Stash media server client (Flutter, iOS).
 publish_to: 'none'
 version: 1.7.1+703
 
 environment:
-  sdk: ^3.9.2
+  # Flutter 3.50.2 自带 Dart 3.14.2；版本号在 .flutter-version 里钉住，CI 读同一份。
+  sdk: ^3.14.0
+  flutter: ">=3.50.2"
 
 dependencies:
   flutter:
@@ -14,14 +16,9 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.2.0
   shared_preferences: ^2.3.0
-  shared_preferences_ohos: ^2.2.0
   local_auth: ^2.3.0
-  # ApiKey 走 Keychain 保存（iOS）。OHOS 无该插件实现时由 SecureStore 自动降级。
+  # ApiKey 走 Keychain 保存（iOS）。插件不可用时由 SecureStore 自动降级到 SharedPreferences。
   flutter_secure_storage: ^10.3.1
-  local_auth_ohos:
-    git:
-      url: https://github.com/GTX2090ti/local_auth_ohos.git
-      ref: main
 
 dev_dependencies:
   flutter_test:

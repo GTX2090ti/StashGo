@@ -1,8 +1,8 @@
-# StashGo（iOS / HarmonyOS 双端）
+# StashGo（iOS）
 
-StashGo 是面向 Stash 媒体库的 Flutter 客户端，兼容 **Stash 0.31.x**。一套 Dart 源码同时构建 **iOS** 与 **HarmonyOS NEXT** 两端。
+StashGo 是面向 Stash 媒体库的 Flutter 客户端，兼容 **Stash 0.31.x**，只构建 **iOS**（Flutter 3.50.2 / Dart 3.14）。
 
-[English Readme](README_EN.md) | [更新日志 CHANGELOG](CHANGELOG.md) | [iOS 构建说明（中文）](BUILD_IOS_ZH.md) | [iOS Build Guide (EN)](BUILD_IOS_EN.md) —— 安装包在本仓库的 Releases 页下载（iOS 传 IPA、鸿蒙传 HAP，同一 tag）
+[English Readme](README_EN.md) | [更新日志 CHANGELOG](CHANGELOG.md) | [iOS 构建说明（中文）](BUILD_IOS_ZH.md) | [iOS Build Guide (EN)](BUILD_IOS_EN.md) —— 安装包在本仓库的 Releases 页下载（IPA）
 
 ---
 
@@ -10,13 +10,13 @@ StashGo 是面向 Stash 媒体库的 Flutter 客户端，兼容 **Stash 0.31.x**
 
 | 路径 | 内容 |
 |---|---|
-| `lib/` | 全部 Dart 业务代码，两端共用 |
+| `lib/` | 全部 Dart 业务代码 |
 | `ios/` | iOS 工程（Runner + Info.plist + Podfile） |
-| `ohos/` | HarmonyOS 工程（DevEco 模板：`AppScope/`、`entry/`、hvigor 配置） |
+| `.flutter-version` | 钉住的 Flutter SDK 版本（3.50.2），本地与 CI 共用 |
 | `codemagic.yaml` | iOS 云端构建配置 |
 | `BUILD_IOS_*.md` | iOS 本地构建与 IPA 打包详解 |
 
-自 v1.6.90 起两端源码合并进本仓库；合并前 iOS 与鸿蒙各占一个仓库，`lib/` 靠手工同步，现在只有一份。版本号也统一成单个 build number，两端同增。
+自 v1.6.90 起到 v1.7.1，iOS 与 HarmonyOS 的源码合并在本仓库、共用一份 `lib/`。**v1.7.1 之后转为 iOS 独享**：`ohos/` 工程、HAP 构建流水线与 `local_auth_ohos` / `shared_preferences_ohos` 两个鸿蒙专用依赖都已移除，历史 HAP 仍可在旧版 Release 里下载。
 
 ## 功能总览
 
@@ -67,7 +67,7 @@ StashGo 是面向 Stash 媒体库的 Flutter 客户端，兼容 **Stash 0.31.x**
 - 「测试连接」验证、网络日志、诊断页（档案 / 选路 / 延迟 / Stash 版本）
 - 收藏页三子页：短片（已整理）/ 演员（星标）/ 工作室（星标）
 - 安全模式：缩略图自动打码，长按临时查看
-- 面容解锁：人脸优先，指纹回退（鸿蒙侧走 `local_auth_ohos` 自定义 fork）
+- 面容解锁：人脸优先，指纹回退（`local_auth`）
 - 主题三模式（跟随系统 / 浅色 / 深色）
 
 ### 搜索与输入
@@ -76,44 +76,29 @@ StashGo 是面向 Stash 媒体库的 Flutter 客户端，兼容 **Stash 0.31.x**
 
 ## 构建
 
-两端构建通道不同，源码同一份。
+产物命名统一为 `StashGo-iOS-v<版本>-<unsigned|signed>.ipa`（如 `StashGo-iOS-v1.7.1-unsigned.ipa`），Release 附件与归档目录 `archive/ipa` 都用这个名字；改名前的历史附件仍用旧的 `StashScrubber-*` 名称。
 
-产物命名统一为 `StashGo-<iOS|HarmonyOS>-v<版本>-<unsigned|signed>.<ipa|hap>`（如 `StashGo-iOS-v1.6.92-unsigned.ipa`、`StashGo-HarmonyOS-v1.6.92-signed.hap`），Release 附件与归档目录 `archive/{ipa,hap}` 都用这个名字；改名前的历史附件仍用旧的 `StashScrubber-*` 名称。
-
-**iOS** —— 云端 Codemagic（`codemagic.yaml`，`flutter: stable` / `xcode: latest`）。推送 `main` **不会**自动触发构建，需在面板手动触发并轮询。产物为未签名 IPA，本地构建与自签步骤见 [BUILD_IOS_ZH.md](BUILD_IOS_ZH.md)。
+Flutter SDK 版本由仓库根的 `.flutter-version` 决定（当前 **3.50.2**，自带 Dart 3.14.2），`pubspec.yaml` 同时声明 `sdk: ^3.14.0` 与 `flutter: ">=3.50.2"`。本地构建前先确认 `flutter --version` 一致，否则 `pub get` 会被 SDK 约束拦住。
 
 ```bash
 flutter pub get
 flutter build ios --release --no-codesign
 ```
 
-**HarmonyOS** —— 云端 GitHub Actions（`.github/workflows/hap.yml`）：托管 runner 自动下载 HarmonyOS 命令行工具与 Flutter-OH（`.github/actions/setup-harmonyos-toolchain`、`.github/actions/setup-flutter-oh`），无需自托管机器或本机 DevEco Studio。产物为未签名 HAP（`ohos/build-profile.json5` 未配置签名），装机前需自行签名。
+云端两条通道都用同一个版本号：
 
-```bash
-flutter build hap --release --no-codesign
-```
+- **Codemagic**（`codemagic.yaml`，`flutter: 3.50.2` / `xcode: latest`）
+- **GitHub Actions**（`.github/workflows/ios-ipa.yml`，读 `.flutter-version` 装 SDK，推 `main` 或手动 dispatch 触发）
 
-本机构建同样需要 DevEco Studio 的 SDK 与 Flutter-OH 工具链。`hvigorw` 的增量判定会在产物齐备时跳过 `flutter assemble`，导致改动的 Dart 不进包，所以先发版走「先 AOT 再打包」两步脚本，而不是直接 `hvigorw assembleHap`。
-
-```bash
-flutter pub get
-flutter analyze
-cd ohos && hvigorw assembleHap -p product=default -p buildMode=release
-```
+产物均为未签名 IPA，本地构建与自签步骤见 [BUILD_IOS_ZH.md](BUILD_IOS_ZH.md)。
 
 ## 安装
 
-**iOS**：未签名 IPA 需自行重签名后侧载（AltStore / Sideloadly / 企业证书）。
-
-**HarmonyOS**：需要 HarmonyOS NEXT（API 18+）。
-
-```bash
-hdc install -r StashGo-HarmonyOS-vX.Y.Z-signed.hap     # 覆盖安装保留数据
-```
+未签名 IPA 需用自有证书 + provisioning profile 重签名后侧载（AltStore / Sideloadly / 企业证书）。
 
 ## 版本历史
 
 完整改动记录（按版本倒序，含日期与逐条说明）见 **[CHANGELOG.md](CHANGELOG.md)**；各版本安装包与原始发布说明见 [Releases](https://github.com/GTX2090ti/StashGo/releases)。
 
 - 最新版 **v1.6.96**（2026-10-23）：三语界面、集合浏览、后台批量任务、削刮写回健壮性。
-- 版本号规则：iOS 与 HarmonyOS 共用同一个 build number，两端同增。
+- 版本号规则：`pubspec.yaml` 里单一 build number（如 `1.7.1+703`），与 Flutter SDK 版本无关；SDK 版本只看 `.flutter-version`。

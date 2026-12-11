@@ -1,13 +1,13 @@
 # StashGo iOS 构建说明（iOS Build Guide）
 
-本工程为 StashGo 的 Flutter 跨平台源码（iOS / HarmonyOS 双平台）。以下为 iOS 构建步骤。
+本工程为 StashGo 的 Flutter iOS 源码（v1.7.1 之后 iOS 独享）。以下为 iOS 构建步骤。
 
 ## 1. 前置条件（在 Mac 上）
 
 - macOS 13+（Ventura 或更新）
 - Xcode 15+（App Store 安装，首次运行需同意许可并安装命令行工具）
-- Flutter SDK（版本 ≥ 3.24，本工程依赖 Dart ^3.9.2）
-  - 安装：`git clone -b stable https://github.com/flutter/flutter.git ~/flutter` 后把 `~/flutter/bin` 加入 PATH，运行 `flutter doctor`
+- Flutter SDK **3.50.2**（自带 Dart 3.14.2；版本写在仓库根的 `.flutter-version`，`pubspec.yaml` 要求 `flutter: ">=3.50.2"`、`sdk: ^3.14.0`）
+  - 安装：`git clone -b stable https://github.com/flutter/flutter.git ~/flutter` 后 checkout 到 `3.50.2` 标签，把 `~/flutter/bin` 加入 PATH，运行 `flutter doctor` 确认版本
 - CocoaPods：`sudo gem install cocoapods`（或 `brew install cocoapods`）
 - 一个 Apple ID（真机运行需要；上架 App Store 需要付费开发者账号 $99/年）
 
@@ -48,16 +48,20 @@ open ios/Runner.xcworkspace
 
 ## 5. 版本号
 
-两端合并进本仓库后只有一个版本号来源：
+单平台后只有一个版本号来源：
 
-- `pubspec.yaml` → `version: 1.6.90+690`（前者 CFBundleShortVersionString，后者 CFBundleVersion）
+- `pubspec.yaml` → `version: 1.7.1+703`（前者 CFBundleShortVersionString，后者 CFBundleVersion）
 - iOS 构建自动读取 pubspec 版本，无需手动改 Info.plist。
-- 鸿蒙侧本机编译用的是构建工作区里的 `pubspec.yaml`，升版时把它改成同一个号（build number 也一致），否则 HAP 与 IPA 的版本对不上。
+- Flutter SDK 版本与 App 版本是两回事：SDK 版本看 `.flutter-version`（3.50.2），App 版本看 `pubspec.yaml`。
 
-## 5.1 云端构建（Codemagic）
+## 5.1 云端构建（Codemagic / GitHub Actions）
 
-发版实际走 Codemagic（配置见 `codemagic.yaml`，`flutter: stable` + `xcode: latest`，产物 unsigned IPA）。
-注意：**推送 `main` 不会自动触发构建**，要在面板手动触发并拿着返回的 build id 轮询状态，别用「最新一次构建」代替。
+两条通道都用 `.flutter-version` 里的同一个 SDK 版本：
+
+- Codemagic：配置见 `codemagic.yaml`（`flutter: 3.50.2` + `xcode: latest`），产物 unsigned IPA。
+- GitHub Actions：`.github/workflows/ios-ipa.yml`，推 `main` 或手动 dispatch 触发，产物 `StashGo-iOS-v<版本>-unsigned.ipa`。
+
+Codemagic 面板里的历史构建可能需要手动触发并按返回的 build id 轮询状态，别用「最新一次构建」代替。
 
 ## 6. App 图标
 

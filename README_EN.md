@@ -1,8 +1,8 @@
-# StashGo (iOS / HarmonyOS)
+# StashGo (iOS)
 
-StashGo is a Flutter client for the [Stash](https://github.com/stashapp/stash) media manager, compatible with **Stash 0.31.x**. One Dart codebase builds both the **iOS** and **HarmonyOS NEXT** apps.
+StashGo is a Flutter client for the [Stash](https://github.com/stashapp/stash) media manager, compatible with **Stash 0.31.x**. It builds for **iOS** only (Flutter 3.50.2 / Dart 3.14).
 
-[中文说明](README.md) | [iOS 构建说明（中文）](BUILD_IOS_ZH.md) | [iOS Build Guide (EN)](BUILD_IOS_EN.md) — binaries are attached to this repository's Releases (IPA for iOS, HAP for HarmonyOS, under the same tag)
+[中文说明](README.md) | [iOS 构建说明（中文）](BUILD_IOS_ZH.md) | [iOS Build Guide (EN)](BUILD_IOS_EN.md) — binaries are attached to this repository's Releases (IPA)
 
 ---
 
@@ -10,13 +10,13 @@ StashGo is a Flutter client for the [Stash](https://github.com/stashapp/stash) m
 
 | Path | Contents |
 |---|---|
-| `lib/` | All Dart code, shared by both platforms |
+| `lib/` | All Dart code |
 | `ios/` | iOS project (Runner + Info.plist + Podfile) |
-| `ohos/` | HarmonyOS project (DevEco template: `AppScope/`, `entry/`, hvigor config) |
+| `.flutter-version` | Pinned Flutter SDK version (3.50.2), shared by local builds and CI |
 | `codemagic.yaml` | Cloud iOS build config |
 | `BUILD_IOS_*.md` | iOS local build & IPA packaging details |
 
-From v1.6.90 both platforms live in this single repository. Before the merge iOS and HarmonyOS each had their own repo and `lib/` was synced by hand; now there is one copy, and the version number is a single build number that moves for both platforms together.
+From v1.6.90 through v1.7.1 the iOS and HarmonyOS sources lived in this single repository with one shared `lib/`. **After v1.7.1 the project is iOS-only**: the `ohos/` project, the HAP workflow and the two HarmonyOS-only dependencies (`local_auth_ohos`, `shared_preferences_ohos`) have been removed; historical HAPs remain in the older releases.
 
 ## Features
 
@@ -67,7 +67,7 @@ From v1.6.90 both platforms live in this single repository. Before the merge iOS
 - **Test connection**, network log, diagnostics page (profile / routing / latency / Stash version)
 - Favorites page with three tabs: scenes (organized) / performers (starred) / studios (starred)
 - **Safe mode**: thumbnails auto-blurred, long-press to peek
-- **Biometric lock**: face unlock first, fingerprint fallback (HarmonyOS uses a custom `local_auth_ohos` fork)
+- **Biometric lock**: face unlock first, fingerprint fallback (`local_auth`)
 - Theme: system / light / dark
 
 ### Search & Input
@@ -76,34 +76,27 @@ From v1.6.90 both platforms live in this single repository. Before the merge iOS
 
 ## Build
 
-Same source, two channels.
+Single source, single target.
 
-Artifact names follow one rule: `StashGo-<iOS|HarmonyOS>-v<version>-<unsigned|signed>.<ipa|hap>` (e.g. `StashGo-iOS-v1.6.92-unsigned.ipa`, `StashGo-HarmonyOS-v1.6.92-signed.hap`) — the same name is used for Release assets and in the local `archive/{ipa,hap}` folders. Historical assets uploaded before the rename keep the old `StashScrubber-*` names.
+Artifact names follow one rule: `StashGo-iOS-v<version>-<unsigned|signed>.ipa` (e.g. `StashGo-iOS-v1.7.1-unsigned.ipa`) — the same name is used for Release assets and in the local `archive/ipa` folder. Historical assets uploaded before the rename keep the old `StashScrubber-*` names.
 
-**iOS** — Codemagic in the cloud (`codemagic.yaml`, `flutter: stable` / `xcode: latest`). Pushing `main` does **not** trigger a build; trigger it from the dashboard and poll that build id. The artifact is an unsigned IPA. For local builds and re-signing see [BUILD_IOS_EN.md](BUILD_IOS_EN.md).
+The Flutter SDK version is pinned in `.flutter-version` (**3.50.2**, which ships Dart 3.14.2); `pubspec.yaml` declares `sdk: ^3.14.0` and `flutter: ">=3.50.2"`. Make sure `flutter --version` matches before building, otherwise `pub get` is rejected by the SDK constraint.
 
 ```bash
 flutter pub get
 flutter build ios --release --no-codesign
 ```
 
-**HarmonyOS** — built locally, needs the DevEco OpenHarmony SDK plus the Flutter-OH toolchain. `hvigorw`'s incremental check skips `flutter assemble` when artifacts already exist, so edited Dart silently stays out of the HAP; releases therefore run a two-step "AOT first, then package" script instead of plain `flutter build hap`.
+Both cloud channels use the same pinned version:
 
-```bash
-flutter pub get
-flutter analyze
-cd ohos && hvigorw assembleHap -p product=default -p buildMode=release
-```
+- **Codemagic** (`codemagic.yaml`, `flutter: 3.50.2` / `xcode: latest`)
+- **GitHub Actions** (`.github/workflows/ios-ipa.yml`, installs the SDK named in `.flutter-version`; runs on push to `main` and on manual dispatch)
+
+Artifacts are unsigned IPAs; local build and re-signing steps are in [BUILD_IOS_EN.md](BUILD_IOS_EN.md).
 
 ## Install
 
-**iOS**: the unsigned IPA must be re-signed and sideloaded yourself (AltStore / Sideloadly / enterprise certificate).
-
-**HarmonyOS**: requires HarmonyOS NEXT (API 18+).
-
-```bash
-hdc install -r StashGo-HarmonyOS-vX.Y.Z-signed.hap     # overwrite install keeps your data
-```
+The unsigned IPA must be re-signed with your own certificate and provisioning profile, then sideloaded (AltStore / Sideloadly / enterprise certificate).
 
 ## Changelog
 
