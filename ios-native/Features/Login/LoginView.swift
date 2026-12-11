@@ -15,7 +15,7 @@ struct LoginView: View {
             }
             .navigationTitle("连接服务器")
         }
-        .task {
+        .task { @MainActor in
             if model == nil {
                 model = LoginModel(container: container)
             }

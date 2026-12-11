@@ -3,7 +3,6 @@ import SwiftUI
 /// 设置（M1 版）：外观、网络、档案、存储状态、关于。
 /// 锁屏、安全模式的实际生效在 M6，这里先把开关与持久化打通。
 struct SettingsView: View {
-    @Environment(AppContainer.self) private var container
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
