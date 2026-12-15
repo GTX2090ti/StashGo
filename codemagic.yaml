@@ -35,3 +35,91 @@ workflows:
           zip -r ../../../StashGo-unsigned.ipa Payload
     artifacts:
       - StashGo-unsigned.ipa
+
+  # SwiftUI 原生版（ios-native/）：只做模拟器编译 + 单测，不签名、不打包、不分发。
+  ios-native-simulator:
+    name: Build & test iOS native (SwiftUI, simulator)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: StashGo.xcodeproj
+        XCODE_SCHEME: StashGo
+        # 与 ios-native/project.yml 的 deploymentTarget 保持一致；低于此版本的模拟器运行时不可用。
+        MIN_IOS_MAJOR: "26"
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Show toolchain
+        script: |
+          set -e
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i "iphone" || true
+      - name: Install XcodeGen
+        script: |
+          set -e
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          fi
+          xcodegen --version
+      - name: Generate Xcode project
+        script: |
+          set -e
+          cd ios-native
+          xcodegen generate
+          test -d "$XCODE_PROJECT"
+          echo "Generated $PWD/$XCODE_PROJECT"
+      - name: Build app for iOS Simulator
+        script: |
+          set -e
+          cd ios-native
+          xcodebuild build \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Run unit tests on iOS Simulator
+        script: |
+          set -e
+          cd ios-native
+          # 从本机已安装的运行时里挑一个 iPhone 模拟器，避免写死机型名在镜像升级后失效。
+          DESTINATION=$(xcrun simctl list devices available -j | python3 -c '
+          import json, os, sys
+          minimum = int(os.environ["MIN_IOS_MAJOR"])
+          devices = json.load(sys.stdin)["devices"]
+          candidates = []
+          for runtime, items in devices.items():
+              if "SimRuntime.iOS-" not in runtime:
+                  continue
+              major = int(runtime.split("SimRuntime.iOS-")[-1].split("-")[0])
+              for device in items:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      candidates.append((major, device["name"], device["udid"]))
+          usable = [c for c in candidates if c[0] >= minimum]
+          if not usable:
+              sys.exit("no iPhone simulator with iOS %d+ runtime found; bump xcode in codemagic.yaml" % minimum)
+          usable.sort(reverse=True)
+          major, name, udid = usable[0]
+          print("iOS %d / %s" % (major, name))
+          print("platform=iOS Simulator,id=%s" % udid)
+          ')
+          echo "$DESTINATION"
+          DEST=$(echo "$DESTINATION" | tail -1)
+          xcodebuild test \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -destination "$DEST" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+    artifacts:
+      - ios-native/build/TestResults.xcresult
