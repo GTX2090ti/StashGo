@@ -96,10 +96,10 @@ flutter pub get
 flutter build ios --release --no-codesign
 ```
 
-云端两条通道都产出未签名 IPA：
+Flutter 的未签名 IPA 走 GitHub Actions；Codemagic 现在只跑 iOS 原生版的模拟器编译与单测：
 
-- **Codemagic**：`codemagic.yaml`，`flutter: 3.50.2` / `xcode: latest`
-- **GitHub Actions**：`.github/workflows/ios-ipa.yml`，读 `.flutter-version` 安装 SDK，推 `main` 或手动触发
+- **GitHub Actions**：`.github/workflows/ios-ipa.yml`，读 `.flutter-version` 安装 SDK，推 `main` 或手动触发，产出未签名 IPA
+- **Codemagic**：`codemagic.yaml` 只有一个 `ios-native-simulator` workflow，装 XcodeGen 后对 `ios-native/` 做模拟器构建与 `xcodebuild test`，不签名、不产出 IPA（见 [ios-native/README.md](ios-native/README.md)）
 
 本地构建、真机签名与自签侧载的完整步骤见 [BUILD_IOS_ZH.md](BUILD_IOS_ZH.md)。
 
@@ -110,7 +110,7 @@ flutter build ios --release --no-codesign
 | `lib/` | 全部 Dart 代码（页面、GraphQL 客户端、任务队列、本地存储） |
 | `ios/` | iOS 工程（Runner、Info.plist、AppDelegate） |
 | `.flutter-version` | 钉住的 Flutter SDK 版本，本地与 CI 共用 |
-| `codemagic.yaml` / `.github/workflows/` | 两条 iOS 云端构建流水线 |
+| `codemagic.yaml` / `.github/workflows/` | iOS 云端流水线（Codemagic 原生模拟器构建测试；GitHub Actions Flutter IPA） |
 | `BUILD_IOS_*.md` | iOS 本地构建与 IPA 打包详解 |
 | `ios-native/` | 原生 iOS 实现（SwiftUI / iOS 26）的架构与迁移清单，见 [ios-native/README.md](ios-native/README.md) |
 | `CHANGELOG.md` | 逐版本改动记录 |

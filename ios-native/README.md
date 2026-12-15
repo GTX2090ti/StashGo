@@ -432,7 +432,7 @@ xcodebuild test \
 
 ### Codemagic 云端编译（模拟器，未签名）
 
-仓库根的 `codemagic.yaml` 里除了 Flutter 的 `ios-ipa`，还多了一个 `ios-native-simulator` workflow：在 Codemagic 的 macOS 机器上装 XcodeGen、在 `ios-native/` 执行 `xcodegen generate`、针对 scheme `StashGo` 做 `generic/platform=iOS Simulator` 构建，再用 `xcodebuild test` 跑单测。零第三方依赖，因此不配签名凭据、不做 Archive/IPA。
+仓库根的 `codemagic.yaml` 现在只有 `ios-native-simulator` 一个 workflow（原 Flutter 的 `ios-ipa` 已删除，Flutter 的未签名 IPA 仍由 GitHub Actions 的 `.github/workflows/ios-ipa.yml` 产出）：在 Codemagic 的 macOS 机器上装 XcodeGen、在 `ios-native/` 执行 `xcodegen generate`、针对 scheme `StashGo` 做 `generic/platform=iOS Simulator` 构建，再用 `xcodebuild test` 跑单测。零第三方依赖，因此不配签名凭据、不做 Archive/IPA。
 
 | 项 | 值 |
 | --- | --- |
@@ -448,7 +448,7 @@ xcodebuild test \
 
 1. 打开 https://codemagic.io/login ，用 GitHub 账号登录并授权 Codemagic GitHub App；仓库若在组织下，还要在 GitHub 的 Settings → Applications → Codemagic 里授予该组织访问权。
 2. 登录后 Codemagic 会列出可访问的仓库，勾选 `StashGo` 完成添加（也可以用右上角 **Add application** 再选 GitHub 仓库）。注意本仓库是 Flutter 工程，但**这里不要选 Flutter 预设**——预设会用 `flutter build ipa` 覆盖配置；选 **Other / Build with codemagic.yaml**，让 Codemagic 直接读仓库根的 `codemagic.yaml`。
-3. 进入应用的 workflow 列表，应能看到 `Build unsigned IPA (Flutter)` 和 `Build & test iOS native (SwiftUI, simulator)` 两条；后续构建选后者。
+3. 进入应用的 workflow 列表，只有一条 `Build & test iOS native (SwiftUI, simulator)`（即 `ios-native-simulator`）。
 4. 首次构建：右上角 **Start new build** → 分支选 `main`（或当前开发分支）→ workflow 选 `ios-native-simulator` → **Start build**。之后向 `main` push 或提 PR 会自动触发。
 5. 在构建页看 5 个步骤：`Show toolchain`（应打印 Xcode 26.x）、`Install XcodeGen`、`Generate Xcode project`、`Build app for iOS Simulator`、`Run unit tests on iOS Simulator`。失败时先看 xcodebuild 报错，再下载 `TestResults.xcresult` 用 Xcode 打开定位具体用例。
 

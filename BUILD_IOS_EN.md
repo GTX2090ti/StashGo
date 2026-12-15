@@ -56,12 +56,12 @@ Single platform, single source for the app version:
 - The iOS build reads the version from pubspec automatically; no manual Info.plist edit needed.
 - The Flutter SDK version is a separate thing: it lives in `.flutter-version` (3.50.2), while the app version lives in `pubspec.yaml`.
 
-## 5.1 Cloud build (Codemagic / GitHub Actions)
+## 5.1 Cloud build (GitHub Actions / Codemagic)
 
-Both channels install the same SDK version from `.flutter-version`:
+Flutter unsigned IPAs now come from GitHub Actions only; the SDK version is read from `.flutter-version`:
 
-- Codemagic: config in `codemagic.yaml` (`flutter: 3.50.2` + `xcode: latest`), artifact = unsigned IPA.
 - GitHub Actions: `.github/workflows/ios-ipa.yml`, runs on push to `main` or manual dispatch, artifact `StashGo-iOS-v<version>-unsigned.ipa`.
+- Codemagic: `codemagic.yaml` has a single `ios-native-simulator` workflow that builds `ios-native/` (SwiftUI native app) for the simulator and runs `xcodebuild test`; it does not build Flutter and produces no IPA.
 
 In the Codemagic dashboard a queued build may still need to be triggered by hand — poll the returned build id rather than reading "the latest build" as yours.
 

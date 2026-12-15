@@ -96,10 +96,10 @@ flutter pub get
 flutter build ios --release --no-codesign
 ```
 
-Two cloud channels produce unsigned IPAs:
+Flutter unsigned IPAs come from GitHub Actions; Codemagic now only builds and tests the native iOS app on a simulator:
 
-- **Codemagic**: `codemagic.yaml`, `flutter: 3.50.2` / `xcode: latest`
-- **GitHub Actions**: `.github/workflows/ios-ipa.yml`, installs the SDK named in `.flutter-version`, runs on push to `main` or manual dispatch
+- **GitHub Actions**: `.github/workflows/ios-ipa.yml`, installs the SDK named in `.flutter-version`, runs on push to `main` or manual dispatch, produces an unsigned IPA
+- **Codemagic**: `codemagic.yaml` has a single `ios-native-simulator` workflow — installs XcodeGen, builds `ios-native/` for the simulator and runs `xcodebuild test`; no signing, no IPA (see [ios-native/README.md](ios-native/README.md))
 
 Local builds, on-device signing and re-signing steps are in [BUILD_IOS_EN.md](BUILD_IOS_EN.md).
 
@@ -110,7 +110,7 @@ Local builds, on-device signing and re-signing steps are in [BUILD_IOS_EN.md](BU
 | `lib/` | All Dart code (pages, GraphQL client, job queue, local storage) |
 | `ios/` | iOS project (Runner, Info.plist, AppDelegate) |
 | `.flutter-version` | Pinned Flutter SDK version, shared by local builds and CI |
-| `codemagic.yaml` / `.github/workflows/` | The two iOS cloud pipelines |
+| `codemagic.yaml` / `.github/workflows/` | iOS cloud pipelines (Codemagic: native simulator build & test; GitHub Actions: Flutter IPA) |
 | `BUILD_IOS_*.md` | Local build and IPA packaging details |
 | `ios-native/` | Native iOS implementation (SwiftUI / iOS 26) — architecture and migration map, see [ios-native/README.md](ios-native/README.md) |
 | `CHANGELOG.md` | Per-version change log |

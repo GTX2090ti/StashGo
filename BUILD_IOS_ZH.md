@@ -54,12 +54,12 @@ open ios/Runner.xcworkspace
 - iOS 构建自动读取 pubspec 版本，无需手动改 Info.plist。
 - Flutter SDK 版本与 App 版本是两回事：SDK 版本看 `.flutter-version`（3.50.2），App 版本看 `pubspec.yaml`。
 
-## 5.1 云端构建（Codemagic / GitHub Actions）
+## 5.1 云端构建（GitHub Actions / Codemagic）
 
-两条通道都用 `.flutter-version` 里的同一个 SDK 版本：
+Flutter 的未签名 IPA 现在只走 GitHub Actions，SDK 版本取 `.flutter-version`：
 
-- Codemagic：配置见 `codemagic.yaml`（`flutter: 3.50.2` + `xcode: latest`），产物 unsigned IPA。
 - GitHub Actions：`.github/workflows/ios-ipa.yml`，推 `main` 或手动 dispatch 触发，产物 `StashGo-iOS-v<版本>-unsigned.ipa`。
+- Codemagic：`codemagic.yaml` 只有一个 `ios-native-simulator` workflow，对 `ios-native/`（SwiftUI 原生版）做模拟器构建与 `xcodebuild test`，不构建 Flutter、不产出 IPA。
 
 Codemagic 面板里的历史构建可能需要手动触发并按返回的 build id 轮询状态，别用「最新一次构建」代替。
 
