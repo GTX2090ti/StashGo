@@ -32,6 +32,7 @@ struct LockView: View {
             Color(.systemGroupedBackground).ignoresSafeArea()
             VStack(spacing: 16) {
                 Image(systemName: "lock.shield")
+                    .accessibilityHidden(true)
                     .font(.system(size: 62, weight: .light))
                     .foregroundStyle(.tint)
                 Text("StashGo")

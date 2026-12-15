@@ -35,6 +35,7 @@ struct SettingsView: View {
                         Text(L10n.languageName(settings.language, preference: settings.language))
                             .foregroundStyle(.secondary)
                         Image(systemName: "chevron.right")
+                            .accessibilityHidden(true)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -127,6 +128,7 @@ struct SettingsView: View {
                             Spacer()
                             if profile.id == settings.currentProfileID {
                                 Image(systemName: "checkmark")
+                                    .accessibilityHidden(true)
                                     .foregroundStyle(.tint)
                             }
                         }
@@ -220,6 +222,7 @@ struct SettingsView: View {
                             Spacer()
                             if option == settings.language {
                                 Image(systemName: "checkmark")
+                                    .accessibilityHidden(true)
                                     .foregroundStyle(.tint)
                             }
                         }

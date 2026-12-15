@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1～M5 代码已落地并新增 M6 的隐私与诊断能力（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、任务 / 插件 / 削刮器包、安全模式 / 生物锁 / 三语切换 / 网络日志），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1～M6 代码已落地，M7 补齐文案全量 / 无障碍 / 性能观测（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、任务 / 插件 / 削刮器包、安全模式 / 生物锁 / 三语切换 / 网络日志、744 条 String Catalog 与启动打点），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -42,6 +42,7 @@
 ios-native/
 ├── project.yml                  # XcodeGen 工程定义
 ├── README.md  ARCHITECTURE.md  FEATURE_MAP.md
+├── Resources/                   # Localizable.xcstrings（744 条，zh-Hans + en + ja）
 ├── App/                         # App 入口、根路由、依赖装配
 ├── Core/
 │   ├── GraphQL/                 # 请求构造、错误映射、introspection 裁剪
@@ -337,7 +338,7 @@ M6 的隐私与语言交互对照：
 
 M6 与 Flutter 的有意差异：
 
-1. **文案覆盖**：`L10n` 目前收录 94 条（设置、锁屏、网络日志、诊断、标签页、常用按钮），未收录的继续显示中文；Flutter 已 695 条全量，原生版按 M7 的 String Catalog 补齐。
+1. **文案覆盖**：`L10n` 现在收录 744 条（695 条全部来自 Flutter 表，49 条原生独有）；`Resources/Localizable.xcstrings` 是同一份数据的 String Catalog 形态（sourceLanguage `zh-Hans` + `en` / `ja`）。尚未逐个改写页面里的中文字面量调用，具体见 M7 一节。
 2. **日志字段**：原生 `NetLog.Entry` 本来就没有 category / title，导出格式为「时间 [级别] 方法 URL · HTTP · 耗时 · 消息」，与 Flutter 的字段顺序不同但信息等价。
 3. **生物锁开关**：设备不支持生物识别时，原生版允许把手上的开关关掉（只禁止再打开），Flutter 是整行禁用。
 4. **两侧独立测速**：诊断页只显示当前生效地址的实测延迟；LAN / WAN 各自探测属于 NetRouter（仍未实现），没有伪造数据。
@@ -353,6 +354,58 @@ M6 验收（真机，逐条对照 Flutter 版）：
 7. 外观三档切换即时生效；深色模式下设置、列表、锁屏都正常；
 8. 语言切到 English / 日本語：标签页、设置、锁屏、日志、诊断的已收录文案立即变化，未收录的仍为中文；
 9. 设置 → 排查 → 网络日志能看到刚才请求的条目，复制全部得到可读文本，清空后列表为空。
+
+## M7 已落地的文件（文案全量 / 无障碍 / 性能）
+
+```
+ios-native/
+├── Resources/Localizable.xcstrings      # 744 条：zh-Hans 原文 + en / ja（695 条来自 Flutter）
+├── Core/Support/L10n.swift              # 同一份数据的运行期查表（分块字典，避免超大字典字面量）
+├── Core/Support/PerformanceMetrics.swift # LaunchMetrics + network / image / launch 三个 signpost
+├── App/AppContainer.swift               # 装配时 begin()，记录冷启动起点
+├── App/StashGoApp.swift                 # RootView.onAppear 打「首帧」
+├── Features/SceneList/SceneListModel.swift # 首次成功加载打「首屏数据」
+├── Features/Diagnostics/DiagnosticsView.swift # 新增「性能」区块：启动到首帧 / 首屏数据
+└── Tests/{L10nTests,LaunchMetricsTests}.swift # 全量覆盖断言、里程碑换算
+```
+
+**文案全量**：`lib/l10n/translations_{en,ja}.dart` 的 695 条按同一套「中文原文为键」约定导入，追加 49 条原生独有文案（锁屏、隐私、网络日志、性能），共 744 条；`L10n.stringCount` 与 `L10nTests` 会盯住这个数字，缺翻译会直接断言失败。
+
+**两层策略（现状与后续）**：
+
+| 层 | 覆盖 | 说明 |
+|---|---|---|
+| `L10n.t(中文, 语言)` | 设置 / 锁屏 / 网络日志 / 诊断 / 标签页 / 共享组件（`StatusView`、`ListFooter`、`RemoteImage` 打码提示） | 已逐个调用点改写，切换即时生效 |
+| `String Catalog` | 其余页面的 `Text("中文")` / `Button("中文")` 字面量 | 交由 Xcode 编译进 bundle 后按语言解析；`sourceLanguage` 为 `zh-Hans`，`en` / `ja` 均已翻译 |
+
+剩余工作是「调用点迁移」：把 `Text("… \(value) …")` 这类插值文案改成 `L10n.t`（Flutter 的 695 条里有大量带 `{name}` 的条目，已随表导入，等页面逐个接）。
+
+**无障碍**：
+
+| 位置 | 处理 |
+|---|---|
+| 短片卡片 | 合并成一条：标题 / 日期 / 时长 / 分辨率 / 已整理；封面角标整体隐藏；多选时用「已选中」特征 |
+| 可折叠区块 | 标题 + 摘要一条读出，展开状态用 selected 特征 |
+| 信息行 / 日志行 / 任务行 | 合成一个元素，避免逐个子标签朗读 |
+| 装饰性图标 | 统一 `accessibilityHidden(true)`（工具栏按钮都有显式 `accessibilityLabel`） |
+| 安全模式 | 打码图读「已打码，长按查看」+ 操作提示，并支持双击执行「查看」 |
+| 复选框 / 多选行 | 勾选状态用 selected 特征，图标本身隐藏 |
+| 轻提示 | 出现时主动 `AccessibilityNotification.Announcement` 播报 |
+| 动态字体 | 卡片与列表用系统字号 + 行数限制，不写死文本高度 |
+
+**性能观测**（真机剖面需要 Mac，这里只把「可观测」做好）：
+
+- 冷启动拆两段：`RootView.onAppear` 记首帧、列表首次成功加载记首屏；诊断页「性能」区块直接显示毫秒数。
+- Instruments 过滤条件：subsystem `com.gtx2090ti.stashgo.native`，category `network`（每次请求含解码）、`image`（降采样解码）、`launch`（两个里程碑事件）。
+- 已有基础优化：自适应列数、懒加载网格、倒数第 5 个预取、图片降采样 + 200 MB LRU、筛选选项单飞缓存、搜索 4 路合并缓存。
+
+M7 验收（真机）：
+
+1. 切 English / 日本語，逐页走一遍：设置 / 锁屏 / 日志 / 诊断 / 标签页与共享组件必须即时切换；若某页仍是中文，记录该页并用 `L10n.t` 迁移（这是剩余的调用点工作）；
+2. VoiceOver 打开后：短片卡片只读一条（标题 + 日期 + 时长 + 分辨率），展开区块会报「已选中」，打码图可双击查看；
+3. 动态字体调到最大，卡片标题最多两行、工具栏不截断；
+4. 冷启动后进诊断页，「启动到首帧」「首屏数据」有数值；内网环境首屏 ≤ 1.5s（目标值，需真机实测）；
+5. Instruments 的 Time Profiler / SwiftUI 模板里能看到 `network` / `image` / `launch` 的区间与事件。
 
 ## 在 Mac 上首次编译
 
@@ -391,4 +444,4 @@ M2 验收（真机，逐条对照 Flutter 版）：
 
 ## 本轮之后的第一步
 
-M6 已把安全模式（打码 + 快照遮挡）、生物锁与锁屏页、三语切换、网络日志与诊断入口接上，隐私相关全部用系统框架（`LocalAuthentication`、`preferredColorScheme`、`scenePhase`），没有引入第三方依赖。下一步按 FEATURE_MAP 进 M7：String Catalog 全量（695 条 × 3）、无障碍标签、性能剖析与测试补全；`Features/Identify`（批量识别）、`Features/Stats`（统计）与 NetRouter 双侧测速仍待做。同时建议在真机把 M2–M6 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。
+M7 已把文案做成全量（744 条 + String Catalog）、给主要交互补上 VoiceOver 语义，并把冷启动拆成「首帧 / 首屏」两段可观测指标。真正跑剖面要在 Mac 上用 Instruments（过滤条件写在 M7 一节），本环境只能保证代码就位。接下来：真机跑 M2–M7 验收 → 把剩余页面的字面量迁到 `L10n.t` → 补 `Features/Identify`（批量识别）、`Features/Stats`（统计）与 NetRouter 双侧测速。所有 Swift 代码都还没经过编译器，第一次 `xcodebuild test` 的报错请贴回来。

@@ -34,6 +34,9 @@ struct GraphQLTransport: Sendable {
 
         let data: Data
         let response: URLResponse
+        // Instruments 里按 category=network 看每次请求的耗时分布（含解码）。
+        let interval = PerformanceMetrics.network.beginInterval("graphql")
+        defer { PerformanceMetrics.network.endInterval("graphql", interval) }
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {

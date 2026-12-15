@@ -23,6 +23,7 @@ final class SceneListModel {
     private let search: SceneSearch
     private let filterOptions: FilterOptionsCache
     private let batch: BatchTaskCenter
+    private let metrics: LaunchMetrics
 
     private(set) var items: [Scene] = []
     private(set) var total = 0
@@ -53,13 +54,15 @@ final class SceneListModel {
         api: StashAPI,
         search: SceneSearch,
         filterOptions: FilterOptionsCache,
-        batch: BatchTaskCenter
+        batch: BatchTaskCenter,
+        metrics: LaunchMetrics
     ) {
         self.mode = mode
         self.api = api
         self.search = search
         self.filterOptions = filterOptions
         self.batch = batch
+        self.metrics = metrics
     }
 
     // MARK: - 派生
@@ -108,6 +111,7 @@ final class SceneListModel {
             errorMessage = ""
             hasPendingRefresh = false
             reloadToken += 1
+            metrics.markFirstPage()
         } catch {
             errorMessage = Self.message(for: error)
             items = []

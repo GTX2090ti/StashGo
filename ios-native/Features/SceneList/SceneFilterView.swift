@@ -4,7 +4,10 @@ import SwiftUI
 /// 仅看已收藏 / 仅看有封面。字段与 Flutter 的 `SceneFilterSheet` 一一对应。
 struct SceneFilterView: View {
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
+
+    private var language: AppLanguage { settings.language }
 
     let onApply: (SceneFilter) -> Void
 
@@ -67,6 +70,10 @@ struct SceneFilterView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("\(L10n.t("评分", language)) \(step)")
+                            .accessibilityAddTraits(
+                                filter.rating100 >= step * 10 ? [.isSelected] : []
+                            )
                         }
                     }
                     .padding(.vertical, 2)
@@ -190,6 +197,7 @@ struct SceneFilterView: View {
                     .font(.footnote)
                     .foregroundStyle(count > 0 ? Color.accentColor : Color.secondary)
                 Image(systemName: "chevron.right")
+                    .accessibilityHidden(true)
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }

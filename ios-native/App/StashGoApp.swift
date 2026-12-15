@@ -20,6 +20,7 @@ struct StashGoApp: App {
 /// - 真正进后台时清掉会话解锁标记；
 /// - 回前台且开了生物识别锁、本次会话未验证 → 立刻遮挡并弹出锁屏页。
 struct RootView: View {
+    @Environment(AppContainer.self) private var container
     @Environment(SettingsStore.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
 
@@ -34,6 +35,7 @@ struct RootView: View {
                 LoginView()
             }
         }
+        .onAppear { container.metrics.markFirstFrame() }
         .animation(.default, value: settings.currentProfileID)
         .overlay {
             // 锁屏页盖在遮挡层之上，所以这里不用判断 showLock：

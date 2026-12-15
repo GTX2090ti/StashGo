@@ -54,10 +54,12 @@ struct MultiSelectSheet: View {
                         Spacer()
                         if selected.contains(option.id) {
                             Image(systemName: "checkmark")
+                                .accessibilityHidden(true)
                                 .foregroundStyle(.tint)
                         }
                     }
                 }
+                .accessibilityAddTraits(selected.contains(option.id) ? [.isSelected] : [])
             }
             .searchable(text: $query, prompt: "搜索…")
             .navigationTitle(title)
@@ -111,10 +113,12 @@ struct SingleSelectSheet: View {
                         Spacer()
                         if option.id == selectedID {
                             Image(systemName: "checkmark")
+                                .accessibilityHidden(true)
                                 .foregroundStyle(.tint)
                         }
                     }
                 }
+                .accessibilityAddTraits(option.id == selectedID ? [.isSelected] : [])
             }
             .searchable(text: $query, prompt: "搜索…")
             .navigationTitle(title)

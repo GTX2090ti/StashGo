@@ -90,6 +90,7 @@ struct TasksView: View {
                         )
                         .foregroundStyle(.secondary)
                         Image(systemName: "chevron.right")
+                            .accessibilityHidden(true)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -256,6 +257,7 @@ struct TasksView: View {
     private func jobRow(_ job: Job) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: Self.symbol(for: job))
+                .accessibilityHidden(true)
                 .foregroundStyle(Self.tint(for: job))
             VStack(alignment: .leading, spacing: 3) {
                 Text(job.displayTitle)
@@ -309,6 +311,7 @@ struct TasksView: View {
                     ProgressView()
                 } else {
                     Image(systemName: systemImage)
+                    .accessibilityHidden(true)
                 }
                 Text(isBusy ? "提交中…" : title)
             }
@@ -351,6 +354,7 @@ private struct ScanPathPicker: View {
                     } label: {
                         HStack(alignment: .top, spacing: 10) {
                             Image(systemName: chosen.contains(path) ? "checkmark.circle.fill" : "circle")
+                                .accessibilityHidden(true)
                                 .foregroundStyle(chosen.contains(path) ? Color.accentColor : Color.secondary)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(TasksModel.shortPath(path))
@@ -363,6 +367,7 @@ private struct ScanPathPicker: View {
                             }
                         }
                     }
+                    .accessibilityAddTraits(chosen.contains(path) ? [.isSelected] : [])
                 }
             }
             .searchable(text: $query, prompt: "搜索文件夹")

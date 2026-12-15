@@ -98,6 +98,21 @@ struct DiagnosticsView: View {
                     value: "\(Int(settings.resourceTimeout))\(unit)"
                 )
             }
+
+            Section {
+                LabeledContent(
+                    L10n.t("启动到首帧", language),
+                    value: Self.milliseconds(container.metrics.firstFrameMilliseconds)
+                )
+                LabeledContent(
+                    L10n.t("首屏数据", language),
+                    value: Self.milliseconds(container.metrics.firstPageMilliseconds)
+                )
+            } header: {
+                Text(L10n.t("性能", language))
+            } footer: {
+                Text(L10n.t("冷启动目标：内网 ≤ 1.5s 到首屏", language))
+            }
         }
         .navigationTitle(L10n.t("诊断", language))
         .navigationBarTitleDisplayMode(.inline)
@@ -114,6 +129,12 @@ struct DiagnosticsView: View {
             return L10n.t("未配置", language)
         }
         return "\(milliseconds) ms"
+    }
+
+    /// 没有打点（例如还没进过列表）时显示「未检测」。
+    private static func milliseconds(_ value: Int?) -> String {
+        guard let value else { return "—" }
+        return "\(value) ms"
     }
 
     private func refresh() async {

@@ -252,6 +252,7 @@ struct ScraperPackagesView: View {
         } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: model.isPicked(package) ? "checkmark.circle.fill" : "circle")
+                    .accessibilityHidden(true)
                     .foregroundStyle(model.isPicked(package) ? Color.accentColor : Color.secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -286,6 +287,8 @@ struct ScraperPackagesView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.isInstalling)
+        // 勾选状态用「已选中」特征表达，VoiceOver 不必靠左侧圆点判断。
+        .accessibilityAddTraits(model.isPicked(package) ? [.isSelected] : [])
     }
 
     private func installSummary(_ model: ScraperPackagesModel) -> String {

@@ -46,7 +46,8 @@ struct SceneListView: View {
                     api: session.api,
                     search: session.search,
                     filterOptions: session.filterOptions,
-                    batch: session.batch
+                    batch: session.batch,
+                    metrics: .shared
                 )
                 model = created
                 await created.start()

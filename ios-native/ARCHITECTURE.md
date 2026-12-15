@@ -149,7 +149,8 @@ enum LibraryRoute: Hashable {
 
 ## 9. 本地化
 
-- 文案用中文原文作键：M6 先由 `Core/Support/L10n` 的查表覆盖设置 / 锁屏 / 日志 / 诊断 / 标签页（94 条），查不到回落中文；M7 再迁到 String Catalog（`.xcstrings`），三种语言 `zh-Hans`、`en`、`ja`，对齐 Flutter 的 695 条。
+- 文案用中文原文作键，两份形态同源：`Resources/Localizable.xcstrings`（sourceLanguage `zh-Hans`，`en` / `ja` 全量，744 条）与 `Core/Support/L10n` 的运行期查表。页面里能走 `L10n.t` 的调用点已经接了；其余 `Text("中文")` 字面量由 catalog 在编译期生成 `Localizable.strings` 后解析。未收录的键一律回落中文，不会出现空文本。
+- 启动性能可观测：`LaunchMetrics` 在装配时记起点，`RootView.onAppear` 记首帧、列表首次成功加载记首屏；`GraphQLTransport` 与图片解码各自打 signpost（subsystem `com.gtx2090ti.stashgo.native`，category `network` / `image` / `launch`），Instruments 里直接过滤。
 - 复数与日期用 `FormatStyle`，不要手写 `"N 岁"` 的拼接：`age.formatted(.number)` + 本地化模板。
 - 语言切换后根视图重建（`id(Locale)`），与 Flutter 版 `ValueKey('root-...')` 的做法等价。
 
@@ -185,7 +186,7 @@ enum LibraryRoute: Hashable {
 - **无法在本机编译**：我这边是 Linux，没有 Xcode 26 / iOS SDK。所有代码交付都需你在 Mac 上 `xcodegen generate && xcodebuild` 验证；我会把工程定义写成可审的 `project.yml`，减少「打不开工程」这类问题。
 - **iOS 26 API 细节**：Liquid Glass 相关 API 的最终签名以你本机 SDK 为准，文档里只写方向，不写死调用。
 - **Stash 版本差异**：0.31.0 / 0.31.1 / 未来 0.32 的字段差异靠 introspection 兜，但**降级路径必须在有旧版本服务器时实测**，我这里造不出环境。
-- **性能未知**：图片缓存与无限滚动的实际表现要真机 profile，设计目标（首屏 200 条不掉帧）需在 M2 用 Instruments 验证。
+- **性能未知**：图片缓存与无限滚动的实际表现要真机 profile，设计目标（首屏 200 条不掉帧）需在 M2 用 Instruments 验证。M7 已把冷启动拆成「首帧 / 首屏」两段并在诊断页展示，剖面时按上面的 signpost 过滤。
 
 ## 14. project.yml 草案
 

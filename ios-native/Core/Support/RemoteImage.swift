@@ -78,6 +78,9 @@ final class RemoteImageLoader {
     /// 按目标像素降采样：截图原图 1920×1080 解码后 RGBA 约 8 MB，
     /// 不降采样时网格滚动会反复淘汰重解码。
     nonisolated static func decode(_ data: Data, maxPixel: CGFloat) -> LoadedImage? {
+        // Instruments 里按 category=image 看解码耗时；降采样是滚动掉帧的主要嫌疑点。
+        let interval = PerformanceMetrics.image.beginInterval("decode")
+        defer { PerformanceMetrics.image.endInterval("decode", interval) }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -147,6 +150,9 @@ struct RemoteImage: View {
                         Image(uiImage: image)
                             .resizable()
                             .aspectRatio(contentMode: contentMode)
+                            // 封面是装饰性的：卡片 / 详情页自己有标题与副标题，
+                            // 让 VoiceOver 重复念图只会更吵。
+                            .accessibilityHidden(true)
                     }
                 } else {
                     placeholder
@@ -185,7 +191,13 @@ struct RemoteImage: View {
         .onLongPressGesture(minimumDuration: 0.35) {
             withAnimation(.easeOut(duration: 0.15)) { revealed = true }
         }
+        .accessibilityElement()
         .accessibilityLabel(L10n.t("已打码，长按查看", settings.language))
+        .accessibilityHint(L10n.t("缩略图打码，长按可临时查看", settings.language))
+        .accessibilityAddTraits(.isImage)
+        .accessibilityAction {
+            withAnimation(.easeOut(duration: 0.15)) { revealed = true }
+        }
     }
 
     private var placeholder: some View {

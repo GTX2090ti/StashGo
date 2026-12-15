@@ -11,10 +11,17 @@ struct SceneCardView: View {
     var isSelected = false
     let onTap: () -> Void
 
+    @Environment(SettingsStore.self) private var settings
+
+    private var language: AppLanguage { settings.language }
+
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 0) {
                 cover
+                    // 角标（分辨率 / 字幕 / 时长）已经在无障碍标签里复述，
+                    // 这里整体隐藏，避免 VoiceOver 逐个念装饰元素。
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(scene.displayTitle)
                         .font(.subheadline.weight(.semibold))
@@ -48,6 +55,7 @@ struct SceneCardView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isSelecting && isSelected ? [.isSelected] : [])
     }
 
     private var cover: some View {
@@ -124,8 +132,8 @@ struct SceneCardView: View {
     }
 
     private var accessibilityLabel: String {
-        [scene.displayTitle, scene.date, scene.durationText]
-            .filter { !$0.isEmpty }
-            .joined(separator: "，")
+        var parts = [scene.displayTitle, scene.date, scene.durationText, scene.resolutionText]
+        if scene.organized { parts.append(L10n.t("已整理", language)) }
+        return parts.filter { !$0.isEmpty }.joined(separator: "，")
     }
 }

@@ -20,10 +20,27 @@ struct L10nTests {
         #expect(L10n.t("设置", .zh) == "设置")
         #expect(L10n.t("设置", .en) == "Settings")
         #expect(L10n.t("设置", .ja) == "設定")
-        #expect(L10n.t("安全模式", .en) == "Safe Mode")
+        // Flutter 全量导入的条目（M6 之前没有）
+        #expect(L10n.t("评分", .en) == "Rating")
+        #expect(L10n.t("已经到底了", .en) == "No more results")
+        #expect(L10n.t("评分", .ja) == "評価")
+        // 原生独有条目（锁屏 / 日志）
+        #expect(L10n.t("已锁定", .en) == "Locked")
+        #expect(L10n.t("网络日志", .ja) == "ネットワークログ")
         // 未收录：中文与英文都返回原文，不出现空文本
         #expect(L10n.t("某条还没翻译的文案", .en) == "某条还没翻译的文案")
         #expect(L10n.t("某条还没翻译的文案", .ja) == "某条还没翻译的文案")
+    }
+
+    @Test("文案全量：覆盖 Flutter 的 695 条并追加原生条目")
+    func catalogCoversFlutterStrings() {
+        // 695 条 Flutter 文案 + 49 条原生独有（锁屏 / 隐私 / 日志 / 性能）
+        #expect(L10n.stringCount >= 695)
+        // Flutter 里高频且结构复杂的几条必须在表里
+        for key in ["保存失败：{error}", "· 不可达", "已标记已看（{count} 次）", "Stash-box（用当前演员名字搜索）"] {
+            #expect(L10n.t(key, .en) != key, "missing en translation for \(key)")
+            #expect(L10n.t(key, .ja) != key, "missing ja translation for \(key)")
+        }
     }
 
     @Test("语言名：三种语言用自己的写法，system 跟随界面语言")

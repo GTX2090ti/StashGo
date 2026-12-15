@@ -12,6 +12,8 @@ final class AppContainer {
     let log: NetLog
     /// 批量任务跨档案、跨页面存活（与 Flutter 的全局单例语义一致）。
     let batch = BatchTaskCenter()
+    /// 启动里程碑：全局单例，列表模型直接打点，不必层层传参。
+    let metrics = LaunchMetrics.shared
 
     @ObservationIgnored private var cachedSession: URLSession?
     @ObservationIgnored private var cachedStamp = ""
@@ -19,6 +21,7 @@ final class AppContainer {
     init(settings: SettingsStore = SettingsStore(), log: NetLog = NetLog()) {
         self.settings = settings
         self.log = log
+        metrics.begin()
     }
 
     /// 超时改了会重建会话，不必重启 App。

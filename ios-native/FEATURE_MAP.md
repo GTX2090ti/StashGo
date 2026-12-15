@@ -8,22 +8,24 @@
 
 | 维度 | Flutter 版 | 原生目标 |
 |---|---|---|
-| 代码 | 21,059 行 Dart（api 2,632 / pages 13,659 / models 912 / widgets 1,395 / settings 565 / l10n 1,549） | 预计 16～22k 行 Swift（估算，按 M1–M6 交付后复尺） |
+| 代码 | 21,059 行 Dart（api 2,632 / pages 13,659 / models 912 / widgets 1,395 / settings 565 / l10n 1,549） | 预计 16～22k 行 Swift（估算，按 M1–M7 交付后复尺） |
 | 页面 | 39 个 `pages/*.dart` + 5 个 `widgets/*.dart` | `Features/` 下同数量模块 |
 | GraphQL | 40 个操作（23 查询 + 17 变更） | `Data/StashAPI` 40 个方法一一对应 |
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
-| 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
+| 文案 | 695 条 × 3 语言 | 744 条（695 迁移 + 49 原生）；`.xcstrings` + `L10n` 双形态 |
 
-## 本轮（M6）进度
+## 本轮（M7）进度
 
 **状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
 
 | 类别 | 已实现（未编译） | 仍为未开始 |
 |---|---|---|
-| 查询 | M2–M5 的 23 个查询全部落地（含 `InstalledPkgs` / `AvailablePkgs`） | 批量识别（`metadataIdentify` 尚无入口） |
-| 变更 | M2–M5 的 17 个变更 + 任务类操作（`metadataScan` / `metadataGenerate` / `metadataClean` / `metadataAutoTag` / `reloadScrapers`） | 批量识别（`identify`） |
-| 页面 | 登录、短片列表（含生成封面）、筛选面板、短片详情 / 编辑、资料库四子页与表单、演员合并、刮削三模式、短片合并、去重、Stash 任务、插件、削刮器包、设置（外观 / 语言 / 隐私）、**锁屏页**、诊断、**网络日志** | 收藏（演员 / 工作室子页）、批量识别、统计、Releases |
-| 基础设施 | 错误映射、换槽条件收敛、合并搜索 + 并集 count、筛选选项缓存、批量任务中心、鉴权图片 + 降采样、introspection 裁剪、刮削图片转 base64、任务能力探测、包字段裁剪与依赖补齐、**安全模式打码（长按查看）**、**快照遮挡 + 生物锁**、**L10n 查表（94 条）**、**NetLog 500 条 + 导出** | NetRouter 双侧测速与自动选路、String Catalog 全量、无障碍标签、性能剖析 |
+| 查询 / 变更 | M2–M5 的 23 个查询与 17 个变更 + 任务类操作全部落地 | 批量识别（`metadataIdentify`） |
+| 页面 | 登录、短片列表（含生成封面）、筛选面板、短片详情 / 编辑、资料库四子页与表单、演员合并、刮削三模式、短片合并、去重、Stash 任务、插件、削刮器包、设置、锁屏、诊断、网络日志 | 收藏（演员 / 工作室子页）、批量识别、统计、Releases |
+| 文案 | **744 条**（Flutter 695 条全量 + 原生 49 条）同时以 `L10n` 查表与 `Resources/Localizable.xcstrings` 两种形态存在；设置 / 锁屏 / 日志 / 诊断 / 标签页 / 共享组件已接 `L10n.t` | 其余页面的插值文案调用点迁移 |
+| 无障碍 | 卡片 / 折叠区块 / 信息行 / 日志行 / 任务行合并朗读；装饰图标隐藏；多选状态用 selected 特征；打码图有标签 + 双击动作；Toast 主动播报 | 全量 VoiceOver 走查、转子与自定义动作 |
+| 性能 | **冷启动拆「首帧 / 首屏」两段打点**，诊断页展示；`network` / `image` / `launch` 三个 signpost 供 Instruments 过滤；已有降采样、LRU、预取、单飞缓存 | 真机 Instruments 剖面与告警阈值 |
+| 基础设施 | 错误映射、换槽条件收敛、合并搜索 + 并集 count、筛选选项缓存、批量任务中心、鉴权图片、introspection 裁剪、任务能力探测、包字段裁剪与依赖补齐、安全模式打码、快照遮挡 + 生物锁 | NetRouter 双侧测速与自动选路 |
 
 > 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，M2 提前落地；M3 把 `CreateStudio` / `GroupCreate` 扩展为带 `extra` 字段，供资料库新建表单使用。
 >
@@ -34,6 +36,8 @@
 > M5 的任务与包同样只调 Stash 接口：扫描 / 生成 / 清理 / 自动打标签是 GraphQL 变更，任务队列与插件是 GraphQL 查询，客户端不解析媒体文件、不实现削刮器。
 >
 > M6 的隐私能力全部用系统框架：打码在 `RemoteImage` 渲染层，快照遮挡走 `scenePhase`，生物锁走 `LocalAuthentication`（允许回退系统密码），零第三方依赖。
+>
+> M7 的文案以 Flutter 表为唯一来源生成，不再手写：`L10n` 与 `.xcstrings` 由同一份数据产出，`L10n.stringCount` 与测试盯住条目数。
 
 ## 一、GraphQL 操作 → StashAPI
 
@@ -167,7 +171,7 @@
 | `api/stash_api.dart`（2,632 行含 4 文件） | `Data/StashAPI` + `Core/GraphQL` | 请求构造、字段裁剪、错误映射 | P0 |
 | `api/filter_options_cache.dart` | `Data/FilterOptionsCache` | 筛选选项单次拉取 + 缓存 | P0 |
 | `api/net_health.dart` | `Core/Network/NetRouter` | 内网 / 外网选路、延迟探测、20s 冷却 | P0 |
-| `api/net_log.dart` | `Core/Network/NetLog` | 环形日志（500 条，脱敏） | P2 |
+| `api/net_log.dart` | `Core/Network/NetLog` + `Features/NetLog` | 环形日志（500 条，脱敏）+ 页面导出 / 清空 | P2 |
 | `settings/app_settings.dart` | `Core/Storage/SettingsStore` | 档案、外观、**语言**、安全模式、生物锁、会话解锁标记、槽位 | P0 |
 | `settings/secure_store.dart` | `Core/Storage/Keychain` | API Key 存储 + 降级标记 | P0 |
 | `tasks/batch_task_center.dart` | `Data/BatchTaskCenter` | 串行队列 + 每 100 个 id 一块 / 逐条操作 4 路并发 + 连续 3 块失败中止 | P0 |
@@ -175,7 +179,7 @@
 | `widgets/batch_task_button.dart` | 工具栏任务按钮 | 进度 / 取消 / 清理 | P0 |
 | `widgets/server_switcher.dart` / `slot_badge.dart` | 工具栏档案切换 + 槽位徽标 | 显示当前内 / 外网与延迟 | P0 |
 | `widgets/zh_toolbar.dart` | — | **不迁移**：当初为鸿蒙系统粘贴菜单失效而自绘，iOS 用系统文本选择菜单 | — |
-| `l10n/*.dart`（695 条 × 3） | `Core/Support/L10n`（M6，94 条）→ `Resources/Localizable.xcstrings`（M7 全量） | 按里程碑增量导入；未收录回落中文 | P0 起 |
+| `l10n/*.dart`（695 条 × 3） | `Resources/Localizable.xcstrings` + `Core/Support/L10n`（744 条，同一份数据） | 695 条全量导入 + 49 条原生；未收录回落中文；插值文案的调用点迁移仍待做 | P0 起 |
 
 ## 五、明确的取舍
 
@@ -184,6 +188,8 @@
 | 视频播放 | 不做 | Flutter 版也没有播放器，看片走 Web UI / 外部播放器 |
 | 自绘 Material 视觉 | 不做 | 原生版用系统控件 + Liquid Glass 材质；`Card`/`Chip` 的阴影与圆角体系不照搬 |
 | `zh_toolbar` 自绘选择菜单 | 不做 | 系统文案菜单可用，自绘属于鸿蒙遗留 |
+| —（Flutter 无对应） | `Core/Support/PerformanceMetrics` | `LaunchMetrics` 首帧 / 首屏 + network / image / launch signpost | P2 |
+| —（Flutter 无对应） | 无障碍语义 | 卡片 / 折叠 / 信息行合并朗读、装饰图标隐藏、打码图动作、Toast 播报 | P2 |
 | 鸿蒙相关分支 | 不做 | Flutter 侧已于 v1.7.2 移除 |
 | SwiftData | 不用 | 档案只有几个、偏好十几项，JSON + `UserDefaults` 更可控 |
 | 第三方依赖 | 不引 | 图片缓存、GraphQL、Keychain 都用系统框架自建，编译风险最低 |

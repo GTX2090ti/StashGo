@@ -55,10 +55,16 @@ struct FoldSection<Content: View>: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // 整行当一个可展开控件读：标题 + 摘要，展开状态用 selected 特征表达。
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(summary)
+            .accessibilityAddTraits(isOpen ? [.isSelected] : [])
             .padding(.top, 14)
             .padding(.bottom, 4)
 
@@ -92,6 +98,8 @@ struct InfoRow: View {
         }
         .font(.subheadline)
         .padding(.vertical, 2)
+        // 合成一条「标签：值」，避免 VoiceOver 分成两次朗读。
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -133,19 +141,24 @@ struct ListFooter: View {
     var isEmpty = false
     var onRetry: () -> Void = {}
 
+    @Environment(SettingsStore.self) private var settings
+
+    private var language: AppLanguage { settings.language }
+
     var body: some View {
         Group {
             if isLoading {
                 ProgressView()
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
+                    .accessibilityLabel(L10n.t("加载中…", language))
             } else if !errorMessage.isEmpty {
-                Button("加载失败，点击重试") { onRetry() }
+                Button(L10n.t("加载失败，点击重试", language)) { onRetry() }
                     .font(.footnote)
                     .padding(.vertical, 14)
                     .frame(maxWidth: .infinity)
             } else if !isEmpty {
-                Text("已经到底了")
+                Text(L10n.t("已经到底了", language))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 16)
@@ -161,20 +174,25 @@ struct StatusView: View {
     var message: String = ""
     var onRetry: (() -> Void)?
 
+    @Environment(SettingsStore.self) private var settings
+
+    private var language: AppLanguage { settings.language }
+
     var body: some View {
         VStack(spacing: 12) {
             if isLoading {
                 ProgressView()
-                Text("加载中…").font(.footnote).foregroundStyle(.secondary)
+                Text(L10n.t("加载中…", language)).font(.footnote).foregroundStyle(.secondary)
             } else {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.title2)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(message)
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                 if let onRetry {
-                    Button("重试", action: onRetry)
+                    Button(L10n.t("重试", language), action: onRetry)
                         .buttonStyle(.bordered)
                 }
             }
@@ -200,7 +218,11 @@ private struct ToastModifier: ViewModifier {
                     .background(.regularMaterial, in: Capsule())
                     .padding(.bottom, 24)
                     .transition(.opacity)
+                    .accessibilityElement()
+                    .accessibilityLabel(message)
                     .task(id: message) {
+                        // VoiceOver 用户看不到浮层，主动播报一次。
+                        AccessibilityNotification.Announcement(message).post()
                         try? await Task.sleep(for: .seconds(1.8))
                         self.message = nil
                     }

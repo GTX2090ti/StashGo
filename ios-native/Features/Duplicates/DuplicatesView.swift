@@ -163,6 +163,7 @@ struct DuplicatesView: View {
                         ProgressView()
                     } else {
                         Image(systemName: "magnifyingglass")
+                        .accessibilityHidden(true)
                     }
                     Text(model.isSearching ? "搜索中…" : "查找重复短片")
                 }
@@ -187,6 +188,7 @@ struct DuplicatesView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "doc.on.doc")
+                    .accessibilityHidden(true)
                     .font(.footnote)
                     .foregroundStyle(.tint)
                 Text("重复组 \(groupIndex + 1)（\(group.count) 个短片）")
