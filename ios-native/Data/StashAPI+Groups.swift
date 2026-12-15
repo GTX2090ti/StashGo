@@ -11,7 +11,7 @@ extension StashAPI {
         front_image_path scene_count studio { id name } tags { id name }
         """
 
-    func group(id: String) async throws -> Group? {
+    func group(id: String) async throws -> SceneGroup? {
         let document = """
             query FindGroup($id: ID!) { findGroup(id: $id) { \(Self.groupFields) } }
             """
@@ -43,7 +43,7 @@ extension StashAPI {
     }
 
     private struct GroupDetailPayload: Decodable, Sendable {
-        let findGroup: Group?
+        let findGroup: SceneGroup?
     }
 
     private struct GroupUpdatePayload: Decodable, Sendable {

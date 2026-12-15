@@ -123,7 +123,7 @@ extension StashAPI {
         q: String? = nil,
         sort: String = "name",
         direction: String = "ASC"
-    ) async throws -> FindResult<Group> {
+    ) async throws -> FindResult<SceneGroup> {
         let document = """
             query FindGroups($filter: FindFilterType!) {
               findGroups(filter: $filter) {
@@ -160,11 +160,11 @@ extension StashAPI {
         )
         var result: [String: [SceneGroupLink]] = [:]
         for scene in payload.findScenes?.scenes ?? [] {
-            guard !scene.id.isEmpty else { continue }
-            result[scene.id] = scene.groups.compactMap { membership in
+            guard let sceneID = scene.id, !sceneID.isEmpty else { continue }
+            result[sceneID] = scene.groups?.compactMap { membership in
                 guard !membership.groupID.isEmpty else { return nil }
                 return SceneGroupLink(groupID: membership.groupID, sceneIndex: membership.sceneIndex)
-            }
+            } ?? []
         }
         return result
     }
@@ -202,7 +202,7 @@ extension StashAPI {
     }
 
     /// 新建集合。成员短片不在创建时指定，需从短片侧写入。
-    func createGroup(name: String, extra: [String: JSONValue] = [:]) async throws -> Group {
+    func createGroup(name: String, extra: [String: JSONValue] = [:]) async throws -> SceneGroup {
         let document = """
             mutation GroupCreate($input: GroupCreateInput!) {
               groupCreate(input: $input) { id name }
@@ -273,7 +273,7 @@ extension StashAPI {
     private struct GroupsPayload: Decodable, Sendable {
         struct Page: Decodable, Sendable {
             let count: Int?
-            let groups: [Group]?
+            let groups: [SceneGroup]?
         }
         let findGroups: Page?
     }
@@ -301,6 +301,6 @@ extension StashAPI {
     }
 
     private struct GroupCreatedPayload: Decodable, Sendable {
-        let groupCreate: Group?
+        let groupCreate: SceneGroup?
     }
 }

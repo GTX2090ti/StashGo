@@ -88,7 +88,7 @@ struct StudioEditView: View {
                     .autocorrectionDisabled()
             }
 
-            Section(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count])) {
+            Section(header: Text(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count]))) {
                 tagChips
                 Button("选择标签") { showTagPicker = true }
             }

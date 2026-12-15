@@ -74,7 +74,7 @@ struct LibraryDraftTests {
     @Test("集合编辑整份提交，清空工作室用 null")
     func groupUpdateFields() throws {
         let group = try decode(
-            Group.self,
+            SceneGroup.self,
             #"{"id":"g1","name":"G","studio":{"id":"s1","name":"S"},"tags":[{"id":"t1","name":"a"}]}"#
         )
         var draft = GroupDraft(group: group)

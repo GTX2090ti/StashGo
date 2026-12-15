@@ -9,7 +9,7 @@ struct GroupDetailView: View {
 
     @Environment(AppSession.self) private var session
     @Environment(SettingsStore.self) private var settings
-    @State private var model: LibraryDetailModel<Group>?
+    @State private var model: LibraryDetailModel<SceneGroup>?
     @State private var didAppear = false
 
     var body: some View {
@@ -22,7 +22,7 @@ struct GroupDetailView: View {
         }
         .task {
             if model == nil {
-                let created = LibraryDetailModel<Group>(
+                let created = LibraryDetailModel<SceneGroup>(
                     loader: { try await session.api.group(id: groupID) }
                 )
                 model = created
@@ -39,7 +39,7 @@ struct GroupDetailView: View {
     }
 
     @ViewBuilder
-    private func content(_ model: LibraryDetailModel<Group>) -> some View {
+    private func content(_ model: LibraryDetailModel<SceneGroup>) -> some View {
         @Bindable var model = model
 
         Group {
@@ -69,7 +69,7 @@ struct GroupDetailView: View {
         .toast($model.toastMessage, isError: model.toastIsError)
     }
 
-    private func detail(_ group: Group) -> some View {
+    private func detail(_ group: SceneGroup) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Group {

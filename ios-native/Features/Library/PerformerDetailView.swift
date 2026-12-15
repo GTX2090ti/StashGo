@@ -170,12 +170,12 @@ struct PerformerDetailView: View {
 
                 FoldSection("基本信息", initiallyOpen: true) {
                     if !p.aliasList.isEmpty {
-                        InfoRow("别名", _showAllAliases ? p.aliasList.joined(separator: "、") : aliasPreview(p.aliasList))
+                        InfoRow("别名", showAllAliases ? p.aliasList.joined(separator: "、") : aliasPreview(p.aliasList))
                         if p.aliasList.count > 5 {
-                            Button(_showAllAliases
+                            Button(showAllAliases
                                    ? L10n.t("收起", settings.language)
                                    : L10n.t("查看更多 {count} 个", settings.language, ["count": p.aliasList.count - 5])) {
-                                _showAllAliases.toggle()
+                                showAllAliases.toggle()
                             }
                             .font(.caption)
                             .buttonStyle(.borderless)

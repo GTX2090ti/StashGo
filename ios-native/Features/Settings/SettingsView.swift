@@ -200,7 +200,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section(L10n.t("关于", language)) {
+            Section(header: Text(L10n.t("关于", language))) {
                 LabeledContent(L10n.t("版本", language), value: Self.appVersion)
                 LabeledContent(L10n.t("构建", language), value: Self.buildNumber)
                 LabeledContent("Flutter 版对照", value: "1.7.2+704")

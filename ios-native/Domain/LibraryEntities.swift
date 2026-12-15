@@ -221,8 +221,8 @@ struct Performer: Identifiable, Decodable, Sendable, Equatable, Hashable {
     }
 }
 
-/// 集合（Stash 0.28+ 的 Group，取代旧的 Movie）。
-struct Group: Identifiable, Decodable, Sendable, Equatable, Hashable {
+/// 集合（Stash 0.28+ 的 Group，取代旧的 Movie）。命名为 `SceneGroup` 避免遮蔽 SwiftUI.Group。
+struct SceneGroup: Identifiable, Decodable, Sendable, Equatable, Hashable {
     var id: String = ""
     var name: String = ""
     var date: String = ""

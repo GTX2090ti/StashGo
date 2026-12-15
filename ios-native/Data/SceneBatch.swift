@@ -57,11 +57,11 @@ enum SceneBatch {
         context: BatchContext
     ) async {
         var consecutive = 0
-        for group in chunks(ids, size: perIDConcurrency) {
+        for chunk in chunks(ids, size: perIDConcurrency) {
             if await context.isCancelled() { return }
 
             let succeeded = await withTaskGroup(of: Bool.self) { group in
-                for id in group {
+                for id in chunk {
                     group.addTask {
                         do {
                             _ = try await api.addPlay(sceneID: id)

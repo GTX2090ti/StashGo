@@ -229,7 +229,7 @@ struct SceneEditView: View {
                 }
             }
 
-            Section(L10n.t("演员（{count}）", settings.language, ["count": draft.performerIDs.count])) {
+            Section(header: Text(L10n.t("演员（{count}）", settings.language, ["count": draft.performerIDs.count]))) {
                 chipRow(
                     ids: draft.performerIDs,
                     name: { id in
@@ -240,7 +240,7 @@ struct SceneEditView: View {
                 Button("选择演员") { showPerformerPicker = true }
             }
 
-            Section(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count])) {
+            Section(header: Text(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count]))) {
                 chipRow(
                     ids: draft.tagIDs,
                     name: { id in model.options.tags.first { $0.id == id }?.name ?? id },

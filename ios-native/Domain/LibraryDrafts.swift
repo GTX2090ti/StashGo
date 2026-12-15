@@ -283,7 +283,7 @@ struct GroupDraft: Sendable, Equatable {
 
     init() {}
 
-    init(group g: Group) {
+    init(group g: SceneGroup) {
         name = g.name
         date = g.date
         aliasText = g.aliases

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 集合列表：行式列表（封面 + 名称 + 日期 / 工作室 / 短片数）+ 搜索 + 排序 + 添加。
 struct GroupListView: View {
-    @Bindable var model: EntityListModel<Group>
+    @Bindable var model: EntityListModel<SceneGroup>
     var onCreate: () -> Void = {}
 
     @Environment(SettingsStore.self) private var settings
@@ -77,7 +77,7 @@ struct GroupListView: View {
         .task { await model.start() }
     }
 
-    private func row(_ group: Group) -> some View {
+    private func row(_ group: SceneGroup) -> some View {
         HStack(spacing: 10) {
             RemoteImage(rawPath: group.frontImagePath, contentMode: .fill)
                 .frame(width: 56, height: 56)
@@ -102,7 +102,7 @@ struct GroupListView: View {
     }
 
     /// 日期 · 工作室 · 短片数（与 Flutter 的拼接顺序一致）。
-    private func meta(for group: Group) -> String {
+    private func meta(for group: SceneGroup) -> String {
         var parts: [String] = []
         if !group.date.isEmpty { parts.append(group.date) }
         if let studio = group.studio, !studio.name.isEmpty { parts.append(studio.name) }

@@ -401,7 +401,7 @@ final class SceneListModel {
         }
     }
 
-    func loadGroups() async -> [Group] {
+    func loadGroups() async -> [SceneGroup] {
         do {
             return try await api.findGroups().items
         } catch {

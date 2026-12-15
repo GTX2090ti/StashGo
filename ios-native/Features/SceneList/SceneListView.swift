@@ -23,7 +23,7 @@ struct SceneListView: View {
     @State private var batchSheet: BatchSheet?
     @State private var showRatingDialog = false
     @State private var options = FilterOptions()
-    @State private var groups: [Group] = []
+    @State private var groups: [SceneGroup] = []
     @State private var isLoadingOptions = false
 
     private enum BatchSheet: String, Identifiable {

@@ -12,7 +12,7 @@ struct LibraryView: View {
     @State private var tagModel: EntityListModel<Tag>?
     @State private var performerModel: EntityListModel<Performer>?
     @State private var studioModel: EntityListModel<Studio>?
-    @State private var groupModel: EntityListModel<Group>?
+    @State private var groupModel: EntityListModel<SceneGroup>?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -212,7 +212,7 @@ struct LibraryView: View {
                 direction: direction
             )
         }
-        groupModel = EntityListModel<Group>(
+        groupModel = EntityListModel<SceneGroup>(
             perPage: 60,
             sortOptions: EntitySortOption.group,
             initialSort: "name"
@@ -260,5 +260,5 @@ enum LibraryRoute: Hashable {
     case studioCreate
     case studioEdit(String)
     case groupCreate
-    case groupEdit(Group)
+    case groupEdit(SceneGroup)
 }

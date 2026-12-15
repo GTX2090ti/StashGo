@@ -11,9 +11,9 @@ final class SceneEditModel {
     private let search: SceneSearch
 
     private(set) var scene: Scene?
-    private(set) var draft: SceneEditDraft?
+    var draft: SceneEditDraft?
     private(set) var options = FilterOptions()
-    private(set) var groups: [Group] = []
+    private(set) var groups: [SceneGroup] = []
     private(set) var isLoading = true
     private(set) var isSaving = false
     private(set) var errorMessage = ""

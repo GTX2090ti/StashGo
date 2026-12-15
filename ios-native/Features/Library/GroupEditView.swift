@@ -5,7 +5,7 @@ import SwiftUI
 /// 新建只带非空字段；编辑整份提交（与 Flutter 的 `updateGroup` 一致），
 /// 清空工作室会用 `studio_id: null`。
 struct GroupEditView: View {
-    let group: Group?
+    let group: SceneGroup?
     var onChanged: () -> Void = {}
 
     @Environment(AppSession.self) private var session
@@ -21,7 +21,7 @@ struct GroupEditView: View {
     @State private var showStudioPicker = false
     @State private var showTagPicker = false
 
-    init(group: Group?, onChanged: @escaping () -> Void = {}) {
+    init(group: SceneGroup?, onChanged: @escaping () -> Void = {}) {
         self.group = group
         self.onChanged = onChanged
         _draft = State(initialValue: group.map { GroupDraft(group: $0) } ?? GroupDraft())
@@ -68,7 +68,7 @@ struct GroupEditView: View {
                 }
             }
 
-            Section(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count])) {
+            Section(header: Text(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count]))) {
                 tagChips
                 Button("选择标签") { showTagPicker = true }
             }
