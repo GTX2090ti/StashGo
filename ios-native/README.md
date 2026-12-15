@@ -430,6 +430,30 @@ xcodebuild test \
 
 - 只编译不测：`xcodebuild -project StashGo.xcodeproj -scheme StashGo -destination 'generic/platform=iOS' build`
 
+### Codemagic 云端编译（模拟器，未签名）
+
+仓库根的 `codemagic.yaml` 里除了 Flutter 的 `ios-ipa`，还多了一个 `ios-native-simulator` workflow：在 Codemagic 的 macOS 机器上装 XcodeGen、在 `ios-native/` 执行 `xcodegen generate`、针对 scheme `StashGo` 做 `generic/platform=iOS Simulator` 构建，再用 `xcodebuild test` 跑单测。零第三方依赖，因此不配签名凭据、不做 Archive/IPA。
+
+| 项 | 值 |
+| --- | --- |
+| 机型 | `mac_mini_m2` |
+| Xcode | `latest`（必须是 Xcode 26，`project.yml` 的 deploymentTarget 是 iOS 26.0） |
+| 触发 | push / PR 到 `main` |
+| 关键变量 | `XCODE_PROJECT=StashGo.xcodeproj`、`XCODE_SCHEME=StashGo`、`MIN_IOS_MAJOR=26` |
+| 产物 | `ios-native/build/TestResults.xcresult`（仅测试结果，不含 IPA） |
+
+测试步骤不写死机型名：它用 `xcrun simctl list devices available -j` 挑一个已安装且 iOS 版本 ≥ `MIN_IOS_MAJOR` 的 iPhone 模拟器，再按 UDID 指定 `-destination`；镜像升级换了机型也不会断。若该机器上没有 iOS 26 运行时，脚本会直接报 `no iPhone simulator with iOS 26+ runtime found`，而不是抛 xcodebuild 的部署目标错误。
+
+网页端接入步骤（一次性）：
+
+1. 打开 https://codemagic.io/login ，用 GitHub 账号登录并授权 Codemagic GitHub App；仓库若在组织下，还要在 GitHub 的 Settings → Applications → Codemagic 里授予该组织访问权。
+2. 登录后 Codemagic 会列出可访问的仓库，勾选 `StashGo` 完成添加（也可以用右上角 **Add application** 再选 GitHub 仓库）。注意本仓库是 Flutter 工程，但**这里不要选 Flutter 预设**——预设会用 `flutter build ipa` 覆盖配置；选 **Other / Build with codemagic.yaml**，让 Codemagic 直接读仓库根的 `codemagic.yaml`。
+3. 进入应用的 workflow 列表，应能看到 `Build unsigned IPA (Flutter)` 和 `Build & test iOS native (SwiftUI, simulator)` 两条；后续构建选后者。
+4. 首次构建：右上角 **Start new build** → 分支选 `main`（或当前开发分支）→ workflow 选 `ios-native-simulator` → **Start build**。之后向 `main` push 或提 PR 会自动触发。
+5. 在构建页看 5 个步骤：`Show toolchain`（应打印 Xcode 26.x）、`Install XcodeGen`、`Generate Xcode project`、`Build app for iOS Simulator`、`Run unit tests on iOS Simulator`。失败时先看 xcodebuild 报错，再下载 `TestResults.xcresult` 用 Xcode 打开定位具体用例。
+
+> 状态：这份配置只做过静态核对（YAML 可解析、各步骤 shell 通过 `bash -n`、模拟器筛选逻辑用构造的 `simctl` JSON 跑过分支），**未在 Codemagic 上实际跑过**，因此首次真实构建的结果（尤其 Xcode 26 是否就绪、Swift 6 严格并发下的编译错误）仍需以云端日志为准。
+
 M1 验收（真机）：填内网地址 + API Key → 看到 Stash 版本号 → 杀掉 App 重开仍是已登录状态 → 关掉 Wi-Fi 改成外网地址能自动切过去。
 
 M2 验收（真机，逐条对照 Flutter 版）：
