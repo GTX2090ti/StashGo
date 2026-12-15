@@ -32,6 +32,13 @@ struct ServerProfile: Identifiable, Codable, Sendable, Equatable {
         endpoints[.lan] != nil ? .lan : .wan
     }
 
+    /// 图片基址：内网优先、回退外网。
+    /// 注意这是配置里的首选地址，不是当前探测出的生效槽位；严格跟随选路要等
+    /// NetRouter（M6 诊断页）落地后再接。
+    var imageBaseURL: String {
+        URLNormalizer.base(lanURL.isEmpty ? wanURL : lanURL)
+    }
+
     static func makeDefault(name: String = "我的服务器") -> ServerProfile {
         ServerProfile(name: name, lanURL: "", wanURL: "")
     }

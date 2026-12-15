@@ -10,6 +10,8 @@ import Observation
 final class AppContainer {
     let settings: SettingsStore
     let log: NetLog
+    /// 批量任务跨档案、跨页面存活（与 Flutter 的全局单例语义一致）。
+    let batch = BatchTaskCenter()
 
     @ObservationIgnored private var cachedSession: URLSession?
     @ObservationIgnored private var cachedStamp = ""

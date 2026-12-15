@@ -14,6 +14,19 @@
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
 | 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
 
+## 本轮（M2）进度
+
+**状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
+
+| 类别 | 已实现（未编译） | 仍为未开始 |
+|---|---|---|
+| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindStudios`、`FindStudioByName`、`FindTags`、`FindTagByName`、`FindGroups`、`SceneGroups` | 演员 / 工作室 / 标签 / 集合详情、去重、刮削、任务、插件、包 |
+| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`CreateTag`、`CreateStudio`、`GroupCreate` | 演员 / 工作室 / 集合的更新与删除、合并、刮削写回、装包 |
+| 页面 | 登录、短片列表、筛选面板、短片详情、短片编辑、设置、诊断、后台任务列表 | 收藏（演员 / 工作室子页）、资料库四个子页、刮削、识别、合并、去重、统计、任务、插件、锁屏 |
+| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样 | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
+
+> 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，提前落地。
+
 ## 一、GraphQL 操作 → StashAPI
 
 原生版方法名保持与操作名同构，便于对照 Flutter 的 `stash_api.dart`。
@@ -24,18 +37,18 @@
 |---|---|---|---|
 | `FindScenes` | `findScenes(filter:sort:)` | 短片列表 / 搜索 | P0 |
 | `FindScene` | `scene(id:)` | 短片详情 | P0 |
-| `SearchIds` | `searchIds(...)` | 「只查 id」算精确 count | P0 |
+| `SearchIds` | `sceneIDs(page:perPage:q:sort:direction:sceneFilter:)` | 「只查 id」算精确 count | P0 |
 | `FindPerformers` | `findPerformers(...)` | 演员列表 | P1 |
 | `FindPerformer` | `performer(id:)` | 演员详情（全字段 + 折叠分组） | P1 |
 | `FindStudios` | `findStudios(...)` | 工作室列表 | P1 |
 | `FindStudio` | `studio(id:)` | 工作室详情（上级 / 子工作室） | P1 |
-| `FindStudioByName` | `studio(named:)` | 写回时按名复用，避免重名新建 | P1 |
+| `FindStudioByName` | `findStudiosByName(_:)` | 写回时按名复用，避免重名新建 | P1 |
 | `FindTags` | `findTags(...)` | 标签列表 | P1 |
 | `FindTag` | `tag(id:)` | 标签详情 + 相关短片 | P1 |
-| `FindTagByName` | `tag(named:)` | 写回时按名复用 | P1 |
+| `FindTagByName` | `findTagsByName(_:)` | 写回时按名复用 | P1 |
 | `FindGroups` | `findGroups(...)` | 集合列表 | P1 |
 | `FindGroup` | `group(id:)` | 集合详情 | P1 |
-| `SceneGroups` | `sceneGroups(sceneID:)` | 短片所属集合 | P1 |
+| `SceneGroups` | `sceneGroups(sceneIDs:)` | 短片所属集合 | P1 |
 | `FindDuplicateScenes` | `duplicateScenes(distance:)` | 去重（phash 距离） | P1 |
 | `ScrapeSingleScene` | `scrapeScene(fragmentID:source:)` | 片段刮削 | P1 |
 | `ScrapeSceneURL` | `scrapeScene(url:)` | URL 刮削 | P1 |
@@ -50,8 +63,8 @@
 
 | 操作 | 原生方法 | 用途 | 优先级 |
 |---|---|---|---|
-| `UpdateScene` | `updateScene(_:)` | 短片编辑（只提交差异） | P0 |
-| `BulkSceneUpdate` | `bulkUpdateScenes(ids:input:)` | 批量收藏 / 评分 / 标签 / 工作室 / 演员（每 100 个分块） | P0 |
+| `UpdateScene` | `updateScene(id:fields:)` | 短片编辑（只提交差异） | P0 |
+| `BulkSceneUpdate` | `bulkUpdateScenes(ids:fields:)` | 批量收藏 / 评分 / 标签 / 工作室 / 演员（每 100 个分块） | P0 |
 | `SceneAddPlay` | `addPlay(sceneID:)` | 标记已看 | P0 |
 | `SceneResetPlayCount` | `resetPlays(sceneID:)` | 清零已看次数 | P0 |
 | `SceneMerge` | `mergeScenes(destination:sources:)` | 合并短片 | P1 |
@@ -60,11 +73,11 @@
 | `UpdatePerformer` | `updatePerformer(_:)` | 演员编辑 | P1 |
 | `DestroyPerformer` | `deletePerformer(id:)` | 删除演员 | P1 |
 | `PerformerMerge` | `mergePerformers(destination:sources:)` | 演员合并 | P1 |
-| `CreateStudio` | `createStudio(_:)` | 新建工作室 | P1 |
+| `CreateStudio` | `createStudio(name:)` | 新建工作室 | P1 |
 | `UpdateStudio` | `updateStudio(_:)` | 工作室编辑 | P1 |
 | `DestroyStudio` | `deleteStudio(id:)` | 删除工作室 | P1 |
-| `CreateTag` | `createTag(_:)` | 新建标签 | P1 |
-| `GroupCreate` | `createGroup(_:)` | 新建集合 | P1 |
+| `CreateTag` | `createTag(name:)` | 新建标签 | P1 |
+| `GroupCreate` | `createGroup(name:)` | 新建集合 | P1 |
 | `GroupUpdate` | `updateGroup(_:)` | 集合编辑（增删短片） | P1 |
 | `InstallPkgs` | `installPackages(_:)` | 安装刮削器包（异步任务，轮询 job） | P2 |
 
@@ -144,7 +157,7 @@
 | `api/net_log.dart` | `Core/Network/NetLog` | 环形日志（200 条，脱敏） | P2 |
 | `settings/app_settings.dart` | `Core/Storage/SettingsStore` | 档案、外观、语言、安全模式、生物锁、槽位 | P0 |
 | `settings/secure_store.dart` | `Core/Storage/Keychain` | API Key 存储 + 降级标记 | P0 |
-| `tasks/batch_task_center.dart` | `Data/BatchTaskCenter`（actor） | 串行队列 + 6 路并发 + 3 次失败中止 | P0 |
+| `tasks/batch_task_center.dart` | `Data/BatchTaskCenter` | 串行队列 + 每 100 个 id 一块 / 逐条操作 4 路并发 + 连续 3 块失败中止 | P0 |
 | `widgets/common.dart`（9 个组件） | `Features/Shared/*` | `AuthImage`→`RemoteImage`、`SectionTitle`/`FoldSection`/`InfoRow`/`StatusView` 等 | P0 |
 | `widgets/batch_task_button.dart` | 工具栏任务按钮 | 进度 / 取消 / 清理 | P0 |
 | `widgets/server_switcher.dart` / `slot_badge.dart` | 工具栏档案切换 + 槽位徽标 | 显示当前内 / 外网与延迟 | P0 |
@@ -164,6 +177,8 @@
 | 主题自定义色 | 保留 | Flutter 版有三模式主题；原生版用 `.preferredColorScheme` + 少量语义色，不搞完整调色板 |
 
 ## 六、P0 验收清单
+
+> 以下全部**待真机执行**：项目里的 Swift 代码尚未在 Xcode 下编译过，任何一项都还没有验证结论。
 
 逐条在真机上对照 Flutter 版，全部通过才算 M2 完成。
 

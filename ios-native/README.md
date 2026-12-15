@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1 代码已落地（工程骨架 + GraphQL 数据层 + 登录/多档案/Keychain），待在 Mac 上首次编译验证。** M1 的 Swift 代码在 Linux 上写成，未经过编译器与 Xcode——第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1 + M2 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -82,7 +82,7 @@ ios-native/
 │   └── Info.plist                   # 由 XcodeGen 生成，含 ATS、局域网与 FaceID 说明
 ├── Core/
 │   ├── GraphQL/JSONValue.swift      # 变量用的最小 JSON 类型（Sendable）
-│   ├── GraphQL/StashError.swift     # 6 类可展示错误，单独识别 401/403
+│   ├── GraphQL/StashError.swift     # 错误分类（含 not implemented / 业务失败），单独识别 401/403
 │   ├── GraphQL/GraphQLTransport.swift  # 一次 POST，不含重试
 │   ├── Network/NetLog.swift         # 环形日志 200 条，不记 API Key
 │   ├── Storage/KeychainStore.swift  # AfterFirstUnlockThisDeviceOnly
@@ -92,10 +92,61 @@ ios-native/
 ├── Data/StashAPI.swift              # actor：选路 + 换槽重试一次 + version()
 ├── Features/
 │   ├── Login/{LoginModel,LoginView}.swift
-│   ├── Home/HomeView.swift          # 连接诊断：版本、当前地址、延迟
 │   └── Settings/SettingsView.swift  # 外观、隐私开关、超时、档案、存储状态
 └── Tests/                           # Swift Testing：地址、JSON、传输、Keychain、设置
 ```
+
+> M1 的「连接诊断」页面在 M2 搬到了 `Features/Diagnostics/DiagnosticsView.swift`，入口在设置 → 排查。
+
+## M2 已落地的文件
+
+```
+ios-native/
+├── App/AppSession.swift                # 按档案装配 API / 搜索缓存 / 选项缓存 / 批量中心
+├── Domain/
+│   ├── Scene.swift                     # Scene / ScenePaths / SceneFile / 字幕 / 集合成员
+│   ├── LibraryEntities.swift           # Tag / Studio / Performer / Group / FindResult / 年龄推算
+│   ├── SceneFilter.swift               # SceneFilterType JSON + 排序项
+│   └── SceneEditDraft.swift            # 编辑差异（含清空字段语义）
+├── Core/Support/
+│   ├── RemoteImage.swift               # 鉴权图片 + ImageIO 降采样 + 200MB LRU
+│   ├── ImageURL.swift                  # 对齐 Flutter rewriteImage
+│   └── Formatters.swift                # 大小 / 时长 / 日期 / 评分
+├── Data/
+│   ├── StashAPI+Scenes.swift           # FindScenes / FindScene / SearchIds / UpdateScene /
+│   │                                   # BulkSceneUpdate / SceneAddPlay / SceneResetPlayCount
+│   ├── StashAPI+Library.swift          # 筛选选项 / 演员 / 标签 / 工作室 / 集合 / 创建
+│   ├── SceneSearch.swift               # 4 路合并搜索 + id 并集 count + 60s 缓存
+│   ├── FilterOptionsCache.swift        # 单飞 + 2 分钟 TTL
+│   ├── BatchTaskCenter.swift           # 串行队列 + 进度 + 取消
+│   └── SceneBatch.swift                # 100/块、逐条 4 路并发、连续 3 块失败中止
+├── Features/
+│   ├── SceneList/                      # 列表 / 卡片 / 筛选面板 / 批量条
+│   ├── SceneDetail/                    # 详情
+│   ├── SceneEdit/                      # 编辑
+│   ├── Shared/                         # 状态视图、选择面板、轻提示、任务列表
+│   ├── Diagnostics/                    # M1 的连接诊断搬到设置里
+│   └── Home/HomeView.swift             # 四标签：短片 / 收藏 / 资料库 / 设置
+└── Tests/                              # 解码、筛选 JSON、差异提交、分块、请求体与错误映射
+```
+
+交互与 Flutter 对照：
+
+| 交互 | Flutter 版 | 原生版 |
+|---|---|---|
+| 列表 | 自适应列数的卡片网格（手机 2 列） | 同列数规则；16:9 封面 + 分辨率 / 时长 / 字幕 / 收藏角标 |
+| 排序 | 11 项 + 方向切换 | 系统 Menu，同一组 key 与方向语义 |
+| 筛选 | 工作室 / 演员 / 标签多选 + 评分 / O 计数 / 时长 / 分辨率 / 日期 / 收藏 / 封面 | 同字段，多选改成可搜索的全屏面板 |
+| 无限滚动 | 距底 400px 加载下一页 | 倒数第 5 个元素出现时预取 |
+| 批量 | 后台任务中心，100/块 | 同分块，逐条接口 4 路并发 |
+| 编辑 | 非空字段全量提交 | **只提交差异**，清空会显式提交空值 |
+| 详情 | 收藏 / 已看 / 重置 / 编辑 / 复制路径 / 默认文件 | 同；削刮 / 合并 / 清除留到 M4 |
+
+与 Flutter 的有意差异（都需要在两版对照时知道）：
+
+1. **编辑写回语义**：Flutter 的编辑页「非空才提交」，把标题 / 日期 / 工作室清空后保存不会生效；原生版按 FEATURE_MAP 的 P0 验收改成差异提交，清空会真的写空。服务端 `tag_ids` 仍是全量替换，集合成员关系只在读到原值时才提交。
+2. **返回保持位置**：原生版不靠「清空后恢复偏移」，而是静默刷新不清空列表；排序 / 筛选变化仍回到顶部。
+3. **图片基址**：暂取档案的首选地址（内网优先），没有跟随 `NetRouter` 的实时槽位；M6 做诊断与选路时一起接。
 
 ## 在 Mac 上首次编译
 
@@ -118,11 +169,20 @@ xcodebuild test \
 ```
 
 - 只编译不测：`xcodebuild -project StashGo.xcodeproj -scheme StashGo -destination 'generic/platform=iOS' build`
-- 目前没有 `#Preview`：预览会连带编译依赖注入，M1 先保证「零编译风险」优先，M2 补页面时一起加。
 
 M1 验收（真机）：填内网地址 + API Key → 看到 Stash 版本号 → 杀掉 App 重开仍是已登录状态 → 关掉 Wi-Fi 改成外网地址能自动切过去。
+
+M2 验收（真机，逐条对照 Flutter 版）：
+
+1. 列表首屏出现两列卡片，封面、分辨率、时长、字幕角标、演员行齐全；
+2. 滚到底自动续页；进详情改完返回，列表停在原位置且内容已更新；
+3. 搜索演员名 / 标签名 / 工作室名，结果与 Flutter 版一致，总数不虚高；
+4. 筛选面板多选后列表即时刷新，「重置」能清空全部条件；
+5. 详情里复制路径、收藏、标记已看 / 重置已看、设默认文件都生效（到 Web UI 复核）；
+6. 编辑页只改标题时，抓包确认请求里只有 `title` 一个差异字段；清空日期后服务端真的变空；
+7. 多选批量收藏 / 评分 / 标签后，切到 Web UI 复核结果一致；右上角任务按钮能看到进度，连续失败会中止。
 
 
 ## 本轮之后的第一步
 
-M1 只依赖三样东西：GraphQL 端点、档案存储、Keychain。建议先跑通「登录 → 读版本 → 断网重连」，把数据层与选路逻辑验证稳，再往上堆页面——Flutter 版的历史 bug（工作室搜索 422、`count` 虚高、冷启动丢超时设置）都出在这一层，原生实现要在设计阶段就避开，见 ARCHITECTURE 的「要复用的教训」。
+M2 已把短片主链路接上，下一步按 FEATURE_MAP 进 M3：演员 / 工作室 / 标签 / 集合的列表与详情、演员合并。数据层已经具备 `findPerformers` / `findStudios` / `findGroups` / `create*` 与集合成员关系查询，M3 主要是页面与表单。同时建议在真机把 M2 的 7 条验收跑一遍——项目里所有 Swift 代码都还没经过编译器。

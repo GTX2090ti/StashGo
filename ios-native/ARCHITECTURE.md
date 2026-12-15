@@ -70,32 +70,41 @@ Flutter 版的行为，原生版照做：
 
 ## 5. 并发与批量任务
 
-Flutter 版 `BatchTaskCenter` 的语义要在 Swift 里重建成类型安全的版本：
+Flutter 版 `BatchTaskCenter` 的语义要在 Swift 里重建成类型安全的版本。**并发口径以 Flutter 实现为准**（文档早先写的「6 路并发」与实现不符，已在此更正）：
 
-- 队列串行出任务，**单个任务内部 6 路并发**（`withThrowingTaskGroup`）。
-- 连续 3 次失败则中止该任务，保留已选集合，不静默丢用户操作。
-- 支持取消（`Task.cancel`）、进度 `bump(done:failed:)`、完成后清理。
-- UI 只读 `@Observable` 的 `TaskCenter`，列表刷新由完成事件驱动（静默刷新 + 保持滚动位置）。
+- 队列串行出任务，一个任务跑完才出下一个；任务内部按操作类型分两种节奏：
+  - **整批写入**（`bulkSceneUpdate`：收藏、评分、标签、演员、工作室、集合）：每 **100 个 id** 一块，逐块串行提交；
+  - **逐条接口**（`sceneAddPlay`：批量标记已看）：每 **4 条** 一组并发（`withThrowingTaskGroup`）。
+- **连续 3 块失败**才中止该任务，保留已选集合，不静默丢用户操作；成功一块即把连续失败计数清零。
+- 支持取消（任务对象带 `cancelRequested`，每块开始前检查）、进度 `bump(done:failed:)`、完成后清理；已完成保留最近 20 条。
+- UI 只读 `@Observable` 的 `BatchTaskCenter`，列表刷新由完成计数驱动（静默刷新 + 保持滚动位置）。
 
 ```swift
-actor BatchTaskCenter {
-    struct Task: Identifiable, Sendable {
+@MainActor @Observable
+final class BatchTaskCenter {
+    struct Entry: Identifiable {
         let id: UUID
         var title: String
         var done: Int
         var failed: Int
         var status: Status   // queued / running / done / aborted
     }
-    func enqueue(_ work: @Sendable @escaping (Task.ID) async throws -> Void) -> UUID
+    func enqueue(
+        title: String,
+        total: Int,
+        work: @escaping @Sendable (BatchContext) async -> Void
+    ) -> UUID
     func cancel(_ id: UUID)
+    func clearFinished()
 }
 ```
 
 ## 6. 列表与图片
 
-- 双排横版卡片：`LazyVGrid`（自适应列数，宽屏两列固定、竖屏两列）或 `ScrollView` + `LazyVStack` 分页块。
-- 无限滚动：最后 5 个元素出现时预取下一页；**返回保持位置**靠 `ScrollPosition` 保存与恢复（Flutter 版在这上面花过两次修复成本）。
-- 图片：请求时带尺寸参数（Stash 支持按宽度取图），解码前降采样到卡片实际像素，避免整张原图进内存。
+- 双排横版卡片：`LazyVGrid`（自适应列数，手机 2 列、iPad 按宽度最多 6 列）。
+- 无限滚动：最后 5 个元素出现时预取下一页。
+- **返回保持位置**靠「不清空 `items` + `scrollPosition(id:)`」实现：详情 / 编辑写回后只按已加载页数做静默刷新，元素 id 基本不变，滚动位置自然保持；只有排序 / 筛选 / 搜索变化才回到顶部。Flutter 版因为刷新时清空列表，两次修复才稳住这个行为。
+- 图片：请求带鉴权头，ImageIO 降采样到卡片实际像素，内存 LRU 上限 200 MB + `URLCache`。
 - 搜索：标题 / 路径 / 详情 + 演员 + 标签 + 工作室四路并行（`async let`），合并去重后按需补齐；结果按「档案 + 关键词 + 排序 + 方向 + 筛选」缓存 60 秒，任何写操作使其失效——**这是 Flutter v1.7.0 的性能核心，不要退化成串行**。
 - 精确总数：`count` 用「只查 id」的全量请求算并集，不能把四路 count 相加（会虚高，分页页码错乱）。
 
@@ -152,12 +161,13 @@ enum Route: Hashable {
 
 | 曾经的坑 | 原生设计对策 |
 |---|---|
-| 工作室名搜索 422：0.31 的 `SceneFilterType` 没有 `studio_id`，正确是 `studios` + `INCLUDES` | 请求构造层统一从 introspection 取字段，**编译期不允许硬编码筛选键** |
-| 合并搜索 `count` 虚高导致页码错乱 | count 走「只查 id」全量并集 |
+| 工作室名搜索 422：0.31 的 `SceneFilterType` 没有 `studio_id`，正确是 `studios` + `INCLUDES` | 筛选键集中在 `SceneFilter.toJSON()`；`studios` 是否可用由 introspection 探测后决定，不散落硬编码 |
+| 合并搜索 `count` 虚高导致页码错乱 | count 走「只查 id」全量并集；任一路失败则退回已合并条数，**绝不把各路 count 相加** |
 | 冷启动后网络超时设置丢失 | 设置在 `App.init` 里同步载入，再建任何 `URLSession` |
 | 后台快照漏内容 | `scenePhase` 的 `.inactive` 阶段就遮挡 |
 | 锁屏 fail-open（路由未就绪时提前置位） | 锁状态只由「已解锁」单调推进，路由就绪前不判定通过 |
-| 设置页每次 rebuild 重发 introspection | 缓存键 = 档案 + 地址 + 密钥，写入处单一 |
+| 设置页每次 rebuild 重发 introspection | introspection 结果按 `StashAPI` 实例缓存，换档案 / 改地址即随会话重建 |
+| 换服务器后搜索缓存串库 | 搜索缓存与筛选选项缓存都按 `AppSession` 隔离，会话以整个档案为 id 重建 |
 | 削刮写回把已有标签冲掉（服务端 `tag_ids` 全量替换） | 写回前客户端做并集，单测覆盖 |
 | 名字冲突导致整次写回失败 | 冲突只跳过该字段，其余照常提交 |
 
