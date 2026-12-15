@@ -365,6 +365,21 @@ final class SceneListModel {
         leaveBatchToBackground()
     }
 
+    /// 批量补生成封面：服务端后台任务，只补缺失（对齐 Flutter 列表多选的「生成封面」）。
+    func batchGenerateCovers() {
+        let ids = Array(selected)
+        guard !ids.isEmpty else { return }
+        Task {
+            do {
+                try await api.generateCovers(sceneIDs: ids)
+                showToast("已提交生成封面任务，可到「Stash 任务」查看进度")
+                exitSelection()
+            } catch {
+                showToast("生成封面失败：\(Self.message(for: error))", isError: true)
+            }
+        }
+    }
+
     /// 批量选择需要的选项；失败时给出可读提示。
     func loadFilterOptions() async -> FilterOptions? {
         do {

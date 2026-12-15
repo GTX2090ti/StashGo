@@ -28,6 +28,12 @@ actor StashAPI {
     private var cooldownUntil: Date?
     private static let cooldown: TimeInterval = 20
 
+    /// 削刮器包相关探测结果（`PackageType` 枚举值与各对象类型的字段种类）。
+    /// 放在这里而不是扩展里：Swift 扩展不能加存储属性，而这两份探测每次
+    /// 打开包页都要用，重复问服务端纯属浪费（对齐 Flutter 的静态缓存）。
+    var packageTypeCache: String?
+    var typeFieldCache: [String: [String: String]] = [:]
+
     init(
         profile: ServerProfile,
         apiKey: String,

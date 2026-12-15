@@ -56,6 +56,14 @@ struct SceneDetailView: View {
             if model.scene != nil {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
+                        Task { await model.generateCover() }
+                    } label: {
+                        Image(systemName: "photo.badge.arrow.down")
+                    }
+                    .disabled(model.isBusy)
+                    .accessibilityLabel("生成封面")
+
+                    Button {
                         showScrape = true
                     } label: {
                         Image(systemName: "wand.and.stars")

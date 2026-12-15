@@ -96,6 +96,22 @@ struct SettingsView: View {
             }
 
             Section {
+                NavigationLink("Stash 任务") {
+                    TasksView()
+                }
+                NavigationLink("插件") {
+                    PluginsView()
+                }
+                NavigationLink("削刮器包") {
+                    ScraperPackagesView()
+                }
+            } header: {
+                Text("Stash 服务端")
+            } footer: {
+                Text("扫描 / 生成 / 清理任务与进度、已安装插件、削刮器包的查看与安装。安装包后会自动重载削刮器，不必重启容器。")
+            }
+
+            Section {
                 NavigationLink("重复短片去重") {
                     DuplicatesView()
                 }

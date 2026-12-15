@@ -14,22 +14,24 @@
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
 | 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
 
-## 本轮（M4）进度
+## 本轮（M5）进度
 
 **状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
 
 | 类别 | 已实现（未编译） | 仍为未开始 |
 |---|---|---|
-| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindPerformer`、`FindStudios`、`FindStudio`、`FindStudioByName`、`FindTags`、`FindTag`、`FindTagByName`、`FindGroups`、`FindGroup`、`SceneGroups`、`FindDuplicateScenes`、`ScrapeSingleScene`、`ScrapeSceneURL`、`ScrapeSinglePerformer`、`ScrapePerformerURL`、`ScrapeSingleStudio`、`ListScrapers` | 任务、插件、包 |
-| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`SceneMerge`、`DestroyScene`、`CreateTag`、`CreateStudio`、`UpdateStudio`、`DestroyStudio`、`CreatePerformer`、`UpdatePerformer`、`DestroyPerformer`、`PerformerMerge`、`GroupCreate`、`GroupUpdate` | 装包 |
-| 页面 | 登录、短片列表、筛选面板、短片详情（含刮削 / 合并入口）、短片编辑、资料库四子页（标签 / 演员 / 工作室 / 集合）、演员 / 工作室 / 集合表单、演员合并、演员 / 工作室刮削入口、刮削页（片段 / 名称 / URL）、短片合并页、去重页、设置、诊断、后台任务列表 | 收藏（演员 / 工作室子页）、批量识别、统计、任务、插件、锁屏 |
-| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样、对象类型 introspection 裁剪、刮削图片下载转 base64、按名复用 / 新建演员标签工作室 | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
+| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindPerformer`、`FindStudios`、`FindStudio`、`FindStudioByName`、`FindTags`、`FindTag`、`FindTagByName`、`FindGroups`、`FindGroup`、`SceneGroups`、`FindDuplicateScenes`、`ScrapeSingleScene`、`ScrapeSceneURL`、`ScrapeSinglePerformer`、`ScrapePerformerURL`、`ScrapeSingleStudio`、`ListScrapers`、`InstalledPkgs`、`AvailablePkgs` | 批量识别（`metadataIdentify` 尚无入口） |
+| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`SceneMerge`、`DestroyScene`、`CreateTag`、`CreateStudio`、`UpdateStudio`、`DestroyStudio`、`CreatePerformer`、`UpdatePerformer`、`DestroyPerformer`、`PerformerMerge`、`GroupCreate`、`GroupUpdate`、`InstallPkgs`、`metadataScan`、`metadataGenerate` / `generate`、`metadataClean`、`metadataAutoTag` / `autoTag`、`reloadScrapers` | 批量识别（`metadataIdentify` / `identify`） |
+| 页面 | 登录、短片列表（含多选「生成封面」）、筛选面板、短片详情（刮削 / 合并 / 生成封面入口）、短片编辑、资料库四子页（标签 / 演员 / 工作室 / 集合）、演员 / 工作室 / 集合表单、演员合并、演员 / 工作室刮削入口、刮削页（片段 / 名称 / URL）、短片合并页、去重页、**Stash 任务页**、**插件页**、**削刮器包页**、设置、诊断 | 收藏（演员 / 工作室子页）、批量识别、统计、锁屏、网络日志、Releases |
+| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样、对象类型 introspection 裁剪、刮削图片下载转 base64、按名复用 / 新建演员标签工作室、**任务能力探测（Mutation / ScanMetadataInput）**、**包类型探测 + 包字段裁剪**、**依赖自动补齐** | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
 
 > 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，M2 提前落地；M3 把 `CreateStudio` / `GroupCreate` 扩展为带 `extra` 字段，供资料库新建表单使用。
 >
 > 集合没有删除入口：Flutter 版 `group_detail_page.dart` 也只有编辑，因此原生版不实现 `GroupDestroy`，避免两版行为不一致。
 >
 > M4 的刮削只调用 Stash 的 GraphQL 与外部图片 URL，客户端不实现刮削器；写回沿用 Flutter 语义：空字段不写、标签取并集、短片默认保留本地工作室、演员默认保留本地名字、演员重名时跳过 name。
+>
+> M5 的任务与包同样只调 Stash 接口：扫描 / 生成 / 清理 / 自动打标签是 GraphQL 变更，任务队列与插件是 GraphQL 查询，客户端不解析媒体文件、不实现削刮器。
 
 ## 一、GraphQL 操作 → StashAPI
 
@@ -85,7 +87,9 @@
 | `GroupUpdate` | `updateGroup(id:fields:)` | 集合编辑（增删短片） | P1 |
 | `InstallPkgs` | `installPackages(_:)` | 安装刮削器包（异步任务，轮询 job） | P2 |
 
-> 另有 8 个非 GraphQL 的 REST 辅助（`version`、`metadataScan`、`generate`、`generateCovers`、`identifyScenes`、`clean`、`autoTag`、`jobQueue`、`plugins`、`reloadScrapers`），原生版同样走 REST + 轮询，对齐 Flutter 的行为即可。
+> **规格修正（M5）**：旧文档写「另有 8 个非 GraphQL 的 REST 辅助」。实际情况是 **10 个** GraphQL 操作，Stash 没有对应的 REST 接口：`version`（query）、`metadataScan` / `generate` / `clean` / `autoTag` / `installPackages` / `reloadScrapers`（mutation）、`jobQueue` / `plugins` / `configuration`（query）。原生版一律走 `StashAPI.request` 的 GraphQL POST，只有任务结果是按 job id 轮询 `jobQueue`。`identifyScenes` 尚未实现（等批量识别页）。
+>
+> 落地位置：`Data/StashAPI+Tasks.swift`（扫描 / 生成 / 清理 / 打标签 / 任务队列 / 媒体库路径）、`Data/StashAPI+Packages.swift`（插件 / 包源 / 已装 / 可装 / 安装 / 重载）。
 
 ## 二、模型 → Swift 类型
 
@@ -102,7 +106,10 @@
 | `Scraper` | `struct Scraper` | 本地刮削器与 box |
 | `StashBoxInfo` | `struct StashBox` | |
 | `ScrapedScene` / `ScrapedPerformer` / `ScrapedStudio` / `ScrapedTag` | 同名 `struct` | 刮削候选，字段全可选 |
-| `ScraperPkg` / `PackageSource` | `struct ScraperPackage` / `PackageSource` | 参数化包类型 |
+| `ScraperPkg` / `PackageSource` | `struct ScraperPackage` / `PackageSource` | 参数化包类型；`requires` 兼容字符串与对象两种形状 |
+| （Flutter 用 Map） | `struct Job` | 任务队列：`id/status/description/progress/error/subTasks`，子任务兼容字符串 |
+| （Flutter 用 Map） | `struct StashPlugin` / `PluginSetting` | 插件：任务 / 钩子 / 设置项 |
+| （Flutter 用 Map） | `struct TaskCapabilities` | Mutation 字段集合 + `ScanMetadataInput` 字段，决定开关与 mutation 名 |
 
 约定：**服务端字段一律 `Optional`**，解码失败不整页崩（Flutter 版靠 introspection 裁剪规避，原生版两层保险：可选 + 裁剪）。
 

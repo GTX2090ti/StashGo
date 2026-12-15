@@ -94,6 +94,19 @@ final class SceneDetailModel {
         }
     }
 
+    /// 为当前短片补生成封面（服务端后台任务，只补缺失，不覆盖已有封面）。
+    func generateCover() async {
+        guard let current = scene, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await api.generateCovers(sceneIDs: [current.id])
+            showToast("已提交生成封面任务，可到「Stash 任务」查看进度")
+        } catch {
+            showToast("生成封面失败：\(SceneListModel.message(for: error))", isError: true)
+        }
+    }
+
     func showToast(_ message: String, isError: Bool = false) {
         toastMessage = message
         toastIsError = isError

@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1 + M2 + M3 + M4 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1 + M2 + M3 + M4 + M5 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、任务 / 插件 / 削刮器包），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -252,6 +252,60 @@ M4 验收（真机，逐条对照 Flutter 版）：
 7. 短片详情「合并短片」能搜索、多选并合并；
 8. 设置 → 媒体库工具 → 去重能查出分组、选保留项、合并后重新搜索；删除只影响库记录。
 
+## M5 已落地的文件（任务 / 插件 / 削刮器包）
+
+```
+ios-native/
+├── Domain/
+│   ├── TaskModels.swift                 # Job / ScanOptions / GenerateOptions / AutoTagOptions / TaskCapabilities
+│   └── PackageModels.swift              # ScraperPackage / PackageSource / PackageInstallSpec / StashPlugin
+├── Core/GraphQL/GraphQLRequest.swift    # 动态拼装出来的「文档 + 变量」
+├── Data/
+│   ├── StashAPI+Tasks.swift             # metadataScan / generate / generateCovers / clean / autoTag
+│   │                                    # jobQueue / findJob / libraryPaths / 能力探测
+│   └── StashAPI+Packages.swift          # plugins / scraperPackageSources / installedPackages /
+│                                        # availablePackages / installPackages / reloadScrapers
+├── Features/
+│   ├── Tasks/TasksModel.swift           # 扫描范围、四类任务提交、5 秒轮询、能力探测
+│   ├── Tasks/TasksView.swift            # 任务页（含文件夹多选面板）
+│   ├── Plugins/PluginsModel.swift       # 插件加载
+│   ├── Plugins/PluginsView.swift        # 插件列表
+│   ├── ScraperPackages/ScraperPackagesModel.swift  # 已装 / 可装、依赖补齐、安装轮询
+│   └── ScraperPackages/ScraperPackagesView.swift   # 包页（已安装 / 可安装两段）
+└── Tests/StashAPITaskTests.swift        # 请求拼装 / 队列解码 / 路径回退 / 包探测与安装 / 纯函数
+```
+
+交互对照：
+
+| 交互 | Flutter 版 | 原生版 |
+|---|---|---|
+| 任务入口 | 设置 → Stash 扫描（任务页内四张卡片） | 设置 → Stash 服务端 → Stash 任务；同样四段（扫描 / 生成 / 清理 / 自动打标签） |
+| 扫描范围 | 底部面板多选文件夹 + 搜索 + 全选 | 全屏 sheet 多选 + 搜索 + 全选 / 清空；空选 = 全部文件夹 |
+| 版本适配 | introspection 决定显示哪些开关与 mutation 名 | 同；`TaskCapabilities` 一次性探测，`metadataGenerate` / `generate` 自动选 |
+| 任务列表 | 每 5 秒刷新，状态中文映射 | 同节奏（`.task` 取消即停），另在运行中显示进度条 |
+| 任务失败 | 只有状态文字 | 状态文字 + `error` 文案 |
+| 插件 | 名称 / 版本 / 启停 / 描述 / 任务 / 钩子数 | 同字段，另显示设置项数量 |
+| 削刮器包 | 已装 / 可装两页、排序、搜索、勾选安装、依赖补齐、装完重载 | 同；分段控件切换，安装前确认框列出依赖 |
+| 安装进度 | 轮询 job，2 秒一次、最多 90 次 | 同参数，进度条 + 状态文案 |
+
+M5 与 Flutter 的有意差异：
+
+1. **任务列表带进度条**：Flutter 只显示状态文字；原生版在 `RUNNING` / `READY` 时多一条进度条，数据仍来自 `jobQueue.progress`（老版本没有该字段时整条查询失败，自动退回不带 progress 的选择集）。
+2. **插件查询失败会报错**：Flutter 的 `plugins()` 吞掉异常返回空列表，页面会误显示「未安装插件」；原生版抛错并给重试，另在字段缺失时自动退回精简选择集。
+3. **安装守卫**：introspection 完全失败（字段集合为空）时按「可能支持」继续尝试安装，Flutter 会直接判为版本不支持。有明确字段集合时两者行为一致。
+4. **生成选项分组**：不常用的 7 个开关收进「更多类型」折叠区，字段集合与服务端下发顺序不变。
+
+M5 验收（真机，逐条对照 Flutter 版）：
+
+1. 设置 → Stash 任务：扫描范围能列出服务端配置的媒体库路径，勾选后按钮文案变成「开始扫描（N 个文件夹）」；
+2. 提交扫描 / 生成 / 清理（预览）/ 自动打标签后，任务列表在 5 秒内出现新任务并推进状态；
+3. 关掉再进任务页，任务列表仍能拉到；老版本（无 Job）显示「无任务系统」提示而不是报错；
+4. 生成开关与 Web UI 的 Generate 选项一一对应，抓包确认只下发开启的字段；
+5. 设置 → 插件：能列出已装插件、启停状态、任务 / 钩子数量；
+6. 设置 → 削刮器包：已安装列表可排序；可安装页能指定索引 URL 并加载，勾选多个包时确认框列出自动补齐的依赖；
+7. 安装成功后已安装列表自动刷新，刮削页的源列表出现新刮削器（无需重启容器）；
+8. 短片详情工具栏「生成封面」与列表多选的「封面」都会创建后台任务。
+
 ## 在 Mac 上首次编译
 
 前置：macOS 26 + Xcode 26 + `brew install xcodegen`。
@@ -289,4 +343,4 @@ M2 验收（真机，逐条对照 Flutter 版）：
 
 ## 本轮之后的第一步
 
-M4 已把刮削（片段 / 名称 / URL + Stash-box）、短片合并与去重接上。下一步按 FEATURE_MAP 进 M5：任务队列、扫描、生成封面与全量生成、插件页、刮削器包页；批量识别（`Features/Identify`）仍待做。数据层还缺 `InstalledPkgs` / `AvailablePkgs` / `InstallPkgs` 与 REST 任务接口。同时建议在真机把 M2–M4 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。
+M5 已把任务队列（扫描 / 生成 / 清理 / 自动打标签 + 进度轮询）、插件页与削刮器包页接上，数据层的包管理（`InstalledPkgs` / `AvailablePkgs` / `InstallPkgs`）与任务操作全部到位。下一步按 FEATURE_MAP 进 M6：安全模式（打码 + 快照遮挡）、生物锁、外观与语言、诊断 / 网络日志；`Features/Identify`（批量识别）与 `Features/Stats`（统计）仍待做。同时建议在真机把 M2–M5 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。

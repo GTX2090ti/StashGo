@@ -235,6 +235,7 @@ struct SceneListView: View {
                             Text(model.allSelectedOrganized ? "取消收藏" : "收藏")
                         }
                         Button("评分") { showRatingDialog = true }
+                        Button("封面") { model.batchGenerateCovers() }
                     }
                     .disabled(model.selected.isEmpty)
                 }
