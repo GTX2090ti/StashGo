@@ -17,7 +17,7 @@ struct DiagnosticsView: View {
 
     var body: some View {
         List {
-            Section(header: Text(L10n.t("当前档案", language))) {
+            SwiftUI.Section(header: Text(L10n.t("当前档案", language))) {
                 if let profile = settings.currentProfile {
                     LabeledContent(L10n.t("档案", language), value: profile.name)
                     LabeledContent(
@@ -39,7 +39,7 @@ struct DiagnosticsView: View {
                 }
             }
 
-            Section(header: Text(L10n.t("连接状态", language))) {
+            SwiftUI.Section(header: Text(L10n.t("连接状态", language))) {
                 if isLoading {
                     HStack {
                         ProgressView()
@@ -82,7 +82,7 @@ struct DiagnosticsView: View {
                 }
             }
 
-            Section(header: Text(L10n.t("登录与会话", language))) {
+            SwiftUI.Section(header: Text(L10n.t("登录与会话", language))) {
                 LabeledContent(
                     L10n.t("钥匙串", language),
                     value: settings.storageAvailable
@@ -99,7 +99,7 @@ struct DiagnosticsView: View {
                 )
             }
 
-            Section {
+            SwiftUI.Section {
                 LabeledContent(
                     L10n.t("启动到首帧", language),
                     value: Self.milliseconds(container.metrics.firstFrameMilliseconds)

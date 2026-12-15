@@ -4,7 +4,7 @@ import SwiftUI
 struct StashGoApp: App {
     @State private var container = AppContainer()
 
-    var body: some Scene {
+    var body: some SwiftUI.Scene {
         WindowGroup {
             RootView()
                 .environment(container)
