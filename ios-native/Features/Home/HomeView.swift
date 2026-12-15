@@ -1,113 +1,55 @@
 import SwiftUI
 
-/// 主界面（M1 版）：只做连接诊断，短片列表在 M2 接入。
+/// 主界面：四个入口（短片 / 收藏 / 资料库 / 设置），与 Flutter 的 HomePage 对齐。
+///
+/// 每个标签各自持有一个 `NavigationStack`，切换标签不丢栈、不丢滚动位置。
 struct HomeView: View {
     @Environment(AppContainer.self) private var container
     @Environment(SettingsStore.self) private var settings
 
-    @State private var version: String?
-    @State private var state: StashAPI.State?
-    @State private var errorMessage: String?
-    @State private var isLoading = false
-    @State private var showSettings = false
+    @State private var session: AppSession?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("服务器") {
-                    if let profile = settings.currentProfile {
-                        LabeledContent("档案", value: profile.name)
-                        LabeledContent("内网", value: profile.lanURL.isEmpty ? "未填写" : URLNormalizer.displayHost(profile.lanURL))
-                        LabeledContent("外网", value: profile.wanURL.isEmpty ? "未填写" : URLNormalizer.displayHost(profile.wanURL))
-                    } else {
-                        Text("没有选中档案")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section("连接状态") {
-                    if isLoading {
-                        HStack {
-                            ProgressView()
-                            Text("正在读取版本…").foregroundStyle(.secondary)
-                        }
-                    } else if let errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                    } else if let version {
-                        LabeledContent("Stash 版本", value: version)
-                        if let state {
-                            LabeledContent("当前地址", value: state.activeSlot.label)
-                            if let latency = state.latencyMs[state.activeSlot] {
-                                LabeledContent("往返延迟", value: "\(latency) ms")
-                            }
-                            if state.consecutiveFailures > 0 {
-                                LabeledContent("连续失败", value: "\(state.consecutiveFailures) 次")
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                    } else {
-                        Text("尚未连接").foregroundStyle(.secondary)
-                    }
-
-                    Button("重新检测") {
-                        Task { await refresh() }
-                    }
-                    .disabled(isLoading)
-
-                    if !settings.lastSwitchReason.isEmpty {
-                        LabeledContent("上次选路", value: settings.lastSwitchReason)
-                            .font(.footnote)
-                    }
-                }
-
-                Section {
-                    Text("短片列表、详情、编辑与批量操作按 FEATURE_MAP 的 P0 顺序在 M2 接入。当前构建只验证数据层与选路。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text("下一步")
-                }
+        Group {
+            if let session {
+                // 换档案时整体重建：列表模型持有旧 API，不能复用。
+                tabs
+                    .environment(session)
+                    .id(session.profile.id)
+            } else {
+                ProgressView()
             }
-            .navigationTitle(settings.currentProfile?.name ?? "StashGo")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("设置")
-                }
+        }
+        // 以「整个档案」为 id：换档案、改地址、改名字都会重建会话，
+        // 连带清掉合并搜索缓存与筛选选项缓存（缓存按会话隔离，不串库）。
+        .task(id: settings.currentProfile) {
+            guard let profile = settings.currentProfile else {
+                session = nil
+                return
             }
-            .task { await refresh() }
-            .refreshable { await refresh() }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
-            }
+            session = AppSession(container: container, profile: profile)
         }
     }
 
-    private func refresh() async {
-        guard let profile = settings.currentProfile else { return }
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+    private var tabs: some View {
+        TabView {
+            // 列表页自带 NavigationStack（它有基于 path 的返回刷新逻辑），这里不再套一层。
+            SceneListView(mode: .all)
+                .tabItem { Label(L10n.t("短片", settings.language), systemImage: "film") }
 
-        let api = container.api(for: profile)
-        do {
-            let fetched = try await api.version()
-            let snapshot = await api.state()
-            version = fetched
-            state = snapshot
-            settings.noteSwitch(
-                reason: "\(snapshot.activeSlot.label) 直连",
-                latencyMs: snapshot.latencyMs[snapshot.activeSlot] ?? -1
-            )
-        } catch {
-            version = nil
-            state = nil
-            errorMessage = (error as? StashError)?.errorDescription ?? error.localizedDescription
+            SceneListView(mode: .favorites)
+                .tabItem { Label(L10n.t("收藏", settings.language), systemImage: "star") }
+
+            // 资料库自带 NavigationStack（四子页共用一条路由），这里不再套一层。
+            LibraryView()
+                .tabItem {
+                    Label(L10n.t("资料库", settings.language), systemImage: "books.vertical")
+                }
+
+            NavigationStack {
+                SettingsView()
+            }
+            .tabItem { Label(L10n.t("设置", settings.language), systemImage: "gearshape") }
         }
     }
 }

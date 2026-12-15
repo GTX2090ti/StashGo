@@ -34,6 +34,9 @@ struct GraphQLTransport: Sendable {
 
         let data: Data
         let response: URLResponse
+        // Instruments 里按 category=network 看每次请求的耗时分布（含解码）。
+        let interval = PerformanceMetrics.network.beginInterval("graphql")
+        defer { PerformanceMetrics.network.endInterval("graphql", interval) }
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
@@ -59,8 +62,12 @@ struct GraphQLTransport: Sendable {
 
         if let errors = envelope.errors, !errors.isEmpty {
             let messages = errors.map(\.message).filter { !$0.isEmpty }
-            if messages.contains(where: { $0.localizedCaseInsensitiveContains("not implemented") }) {
-                throw StashError.graphQL(messages: messages)
+            // Stash 对不支持的字段 / mutation 会回 "not implemented"：单独成类，
+            // 让 UI 说「版本不支持」而不是把服务端原文甩给用户，也不触发换地址重试。
+            if let unsupported = messages.first(where: {
+                $0.localizedCaseInsensitiveContains("not implemented")
+            }) {
+                throw StashError.notImplemented(Self.shortFeature(from: unsupported))
             }
             throw StashError.graphQL(messages: messages.isEmpty ? ["未知 GraphQL 错误"] : messages)
         }
@@ -111,6 +118,17 @@ struct GraphQLTransport: Sendable {
         let text = String(decoding: data, as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return String(text.prefix(160))
+    }
+
+    /// 把 "not implemented: xxx" 截成一句可展示的说明。
+    private static func shortFeature(from message: String) -> String {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = trimmed.split(separator: ":", maxSplits: 1).map(String.init)
+        if parts.count == 2 {
+            let suffix = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !suffix.isEmpty { return String(suffix.prefix(80)) }
+        }
+        return String(trimmed.prefix(80))
     }
 
     private static func shortDescription(of error: Error) -> String {

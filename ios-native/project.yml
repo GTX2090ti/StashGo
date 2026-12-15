@@ -27,6 +27,8 @@ targets:
       - path: Domain
       - path: Data
       - path: Features
+      # String Catalog（758 条，zh-Hans 原文 + en / ja），Xcode 自动编译成 .strings。
+      - path: Resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gtx2090ti.stashgo.native

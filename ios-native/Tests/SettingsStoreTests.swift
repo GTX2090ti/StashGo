@@ -45,16 +45,43 @@ struct SettingsStoreTests {
     func preferencesPersist() {
         let (store, directory, defaults) = makeStores()
         store.setAppearance(.dark)
+        store.setLanguage(.ja)
         store.setSafeMode(true)
         store.setBiometricLock(true)
         store.setTimeout(request: 12, resource: 40)
 
         let reloaded = SettingsStore(directory: directory, defaults: defaults)
         #expect(reloaded.appearance == .dark)
+        #expect(reloaded.language == .ja)
         #expect(reloaded.safeMode)
         #expect(reloaded.biometricLock)
         #expect(reloaded.requestTimeout == 12)
         #expect(reloaded.resourceTimeout == 40)
+    }
+
+    @Test("会话解锁标记：验证通过置位，关闭生物锁与回前台重置")
+    @MainActor
+    func sessionUnlockFlag() {
+        let (store, directory, defaults) = makeStores()
+
+        store.setBiometricLock(true)
+        #expect(!store.unlockedThisSession)
+
+        store.markUnlocked()
+        #expect(store.unlockedThisSession)
+
+        // 回前台要求重新验证
+        store.resetUnlocked()
+        #expect(!store.unlockedThisSession)
+
+        // 验证通过后再关闭开关：标记一并清掉（与 Flutter 的 setBiometricLock 一致）
+        store.markUnlocked()
+        store.setBiometricLock(false)
+        #expect(!store.unlockedThisSession)
+
+        // 标记是内存态：重启后回到未解锁
+        let reloaded = SettingsStore(directory: directory, defaults: defaults)
+        #expect(!reloaded.unlockedThisSession)
     }
 
     @Test("删除当前档案后自动切到剩下那个")

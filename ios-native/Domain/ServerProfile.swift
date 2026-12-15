@@ -32,6 +32,13 @@ struct ServerProfile: Identifiable, Codable, Sendable, Equatable {
         endpoints[.lan] != nil ? .lan : .wan
     }
 
+    /// 图片基址：内网优先、回退外网。
+    /// 注意这是配置里的首选地址，不是运行期换槽后的生效槽位；Flutter 版同样
+    /// 不跟随选路（没有双侧测速），原生版保持一致。
+    var imageBaseURL: String {
+        URLNormalizer.base(lanURL.isEmpty ? wanURL : lanURL)
+    }
+
     static func makeDefault(name: String = "我的服务器") -> ServerProfile {
         ServerProfile(name: name, lanURL: "", wanURL: "")
     }

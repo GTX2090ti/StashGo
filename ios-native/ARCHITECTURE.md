@@ -44,18 +44,19 @@ struct GraphQLOperation<Variables: Encodable & Sendable, Response: Decodable & S
 - **错误映射**：把 GraphQL `errors[]`、HTTP 状态、解码失败映射成 `StashError`（`.unauthorized` / `.notImplemented` / `.timeout` / `.decoding(message)` / `.server(message)`），UI 层只处理枚举，不解析原文。
 - **裁剪缓存**：`FieldSet` 结果（如 `performerFields`、`studioFields`、`mutationFields`）按「档案 + 地址 + 密钥」缓存；**这是 Flutter 版 1.7.1 修过的 bug**（每次 rebuild 都重发一次 introspection 请求），原生版在 `App` 装配时加载一次即可。
 - **超时**：`URLSessionConfiguration.timeoutIntervalForRequest = 10s`、`...ForResource = 15s`，且**在 App 启动时从存储载入用户设置**，不放在内存默认值里（Flutter 版 1.2.14 的修复点）。
-- **请求日志**：`NetLog` 环形缓冲区（最近 200 条），诊断页可看方法、耗时、状态、错误摘要，不记 API Key。
+- **请求日志**：`NetLog` 环形缓冲区（最近 500 条，与 Flutter 版上限一致），诊断页与网络日志页可看方法、耗时、状态、错误摘要，不记 API Key。
 
-## 3. 网络选路（NetHealth）
+## 3. 网络选路与自愈
 
-Flutter 版的行为，原生版照做：
+Flutter 版实际实现的行为，原生版逐条对齐（**没有「双侧测速 / 自动选路」**——
+Flutter 1.7.2 也没有，那是早先文档的臆测，已在此更正）：
 
-- 每个档案有 `lanUrl` 与 `wanUrl` 两个 slot，当前生效 slot 与最近一次切换原因可查。
-- 探测：对 `version` 接口发轻量请求，记录毫秒延迟；连续失败累计到阈值后自动重测两条路，20 秒冷却避免抖动。
-- 手动锁定地址时**不自动切换**，只在诊断页提示。
-- 选路状态与延迟写进诊断页，`lastLatencyMs` 之类的数字要真实，不做假数据。
+- 每个档案有 `lanURL` 与 `wanURL` 两个 slot；当前生效 slot、最近一次切换原因与延迟写进诊断页，数字来自真实请求。
+- **换槽重试**（`StashAPI.request`）：query 在链路层失败（`transport`）或 5xx 时换另一条地址重试一次，20 秒冷却避免来回横跳；mutation 永不重试。401 / GraphQL errors / 解码失败说明链路是通的，不换地址。
+- **连接自愈**（`NetHealth`）：只统计链路层失败，连续 **2** 次触发一次，冷却 **20 秒**，成功一次清零。触发时 `AppContainer` 丢弃并重建 `URLSession`（连接池里吊死的连接会让新请求卡在等连接且不触发超时），同时向 `NetLog` 记一条「查询链路失败…重建会话」。
+- 手动锁定地址时不自动切换，只在诊断页提示。
 
-实现：一个 `actor NetRouter`，内部 `slots: [AddrSlot: SlotState]`，`func endpoint() async throws -> URL` 根据当前 slot 返回；切换时通过 `AsyncStream` 通知 UI 更新徽标。
+实现：`actor StashAPI` 持槽位与换槽冷却；`actor NetHealth` 只做计数与节流（注入时钟便于单测）；`AppContainer.api(for:)` 把 `health` 与「重建会话」回调注入每个 `StashAPI`。
 
 ## 4. 存储
 
@@ -63,39 +64,51 @@ Flutter 版的行为，原生版照做：
 |---|---|---|
 | 档案列表（名称、lan/wan 地址、地址前缀） | `Application Support/profiles.json` | 原子写（写临时文件 + `replaceItemAt`） |
 | API Key | Keychain，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | 不出现在 JSON 里；删除档案时同步删条目 |
-| 偏好（外观、语言、安全模式、生物锁、当前档案、手动锁定） | `UserDefaults` | 键名沿用 Flutter 版的语义（`safe_mode` 等），便于两版共存时对照 |
+| 偏好（外观、语言、安全模式、生物锁、当前档案） | `UserDefaults` | 键名沿用 Flutter 版的语义（`safe_mode` / `language` 等），便于两版共存时对照 |
 | 图片 | `URLCache` + 内存 LRU | 上限 200 MB，超出按 LRU 淘汰 |
 
 **降级路径**：Keychain 写入失败（模拟器/企业环境偶发）时不阻塞登录，标记 `storageAvailable = false`，设置页显示「当前以非安全方式保存」——这不是可选项，Flutter 版正是靠它保证功能不坏。
 
+**会话解锁标记**（`unlockedThisSession`）只存内存：冷启动必为未解锁；进后台时清掉，回前台要求重新验证；关闭生物锁时一并清掉。与 Flutter 的 `AppSettings.unlockedThisSession` 语义一致。
+
 ## 5. 并发与批量任务
 
-Flutter 版 `BatchTaskCenter` 的语义要在 Swift 里重建成类型安全的版本：
+Flutter 版 `BatchTaskCenter` 的语义要在 Swift 里重建成类型安全的版本。**并发口径以 Flutter 实现为准**（文档早先写的「6 路并发」与实现不符，已在此更正）：
 
-- 队列串行出任务，**单个任务内部 6 路并发**（`withThrowingTaskGroup`）。
-- 连续 3 次失败则中止该任务，保留已选集合，不静默丢用户操作。
-- 支持取消（`Task.cancel`）、进度 `bump(done:failed:)`、完成后清理。
-- UI 只读 `@Observable` 的 `TaskCenter`，列表刷新由完成事件驱动（静默刷新 + 保持滚动位置）。
+- 队列串行出任务，一个任务跑完才出下一个；任务内部按操作类型分两种节奏：
+  - **整批写入**（`bulkSceneUpdate`：收藏、评分、标签、演员、工作室、集合）：每 **100 个 id** 一块，逐块串行提交；
+  - **逐条接口**（`sceneAddPlay`：批量标记已看）：每 **4 条** 一组并发（`withThrowingTaskGroup`）。
+- **连续 3 块失败**才中止该任务，保留已选集合，不静默丢用户操作；成功一块即把连续失败计数清零。
+- 支持取消（任务对象带 `cancelRequested`，每块开始前检查）、进度 `bump(done:failed:)`、完成后清理；已完成保留最近 20 条。
+- UI 只读 `@Observable` 的 `BatchTaskCenter`，列表刷新由完成计数驱动（静默刷新 + 保持滚动位置）。
 
 ```swift
-actor BatchTaskCenter {
-    struct Task: Identifiable, Sendable {
+@MainActor @Observable
+final class BatchTaskCenter {
+    struct Entry: Identifiable {
         let id: UUID
         var title: String
         var done: Int
         var failed: Int
         var status: Status   // queued / running / done / aborted
     }
-    func enqueue(_ work: @Sendable @escaping (Task.ID) async throws -> Void) -> UUID
+    func enqueue(
+        title: String,
+        total: Int,
+        work: @escaping @Sendable (BatchContext) async -> Void
+    ) -> UUID
     func cancel(_ id: UUID)
+    func clearFinished()
 }
 ```
 
 ## 6. 列表与图片
 
-- 双排横版卡片：`LazyVGrid`（自适应列数，宽屏两列固定、竖屏两列）或 `ScrollView` + `LazyVStack` 分页块。
-- 无限滚动：最后 5 个元素出现时预取下一页；**返回保持位置**靠 `ScrollPosition` 保存与恢复（Flutter 版在这上面花过两次修复成本）。
-- 图片：请求时带尺寸参数（Stash 支持按宽度取图），解码前降采样到卡片实际像素，避免整张原图进内存。
+- 双排横版卡片：`LazyVGrid`（自适应列数，手机 2 列、iPad 按宽度最多 6 列）。
+- 无限滚动：最后 5 个元素出现时预取下一页。
+- **返回保持位置**靠「不清空 `items` + `scrollPosition(id:)`」实现：详情 / 编辑写回后只按已加载页数做静默刷新，元素 id 基本不变，滚动位置自然保持；只有排序 / 筛选 / 搜索变化才回到顶部。Flutter 版因为刷新时清空列表，两次修复才稳住这个行为。
+- 图片：请求带鉴权头，ImageIO 降采样到卡片实际像素，内存 LRU 上限 200 MB + `URLCache`。
+- 资料库四个子页复用同一套 `EntityListModel<Item>`（分页 / 排序 / 搜索 / 保位），详情页的相关短片由 `EntityScenesModel` 单独分页，避免把详情页整页重载。
 - 搜索：标题 / 路径 / 详情 + 演员 + 标签 + 工作室四路并行（`async let`），合并去重后按需补齐；结果按「档案 + 关键词 + 排序 + 方向 + 筛选」缓存 60 秒，任何写操作使其失效——**这是 Flutter v1.7.0 的性能核心，不要退化成串行**。
 - 精确总数：`count` 用「只查 id」的全量请求算并集，不能把四路 count 相加（会虚高，分页页码错乱）。
 
@@ -111,27 +124,34 @@ actor BatchTaskCenter {
 
 ## 8. 导航与状态
 
+实际实现按「功能各自持有 `NavigationStack` + 本功能的强类型路由枚举」落地，不再引入全局 `Router`：
+
 ```swift
-enum Route: Hashable {
-    case scene(id: String), sceneEdit(id: String), scrapeScene(id: String)
-    case performer(id: String), performerEdit(id: String), performerMerge(into: String)
-    case studio(id: String), tag(id: String), group(id: String)
-    case tasks, plugins, scraperPackages, stats, diagnostics, netLog, settings
+// Features/SceneList/SceneListView.swift
+enum SceneRoute: Hashable {
+    case detail(String)
+    case edit(String)
 }
 
-@Observable final class Router {
-    var path: [Route] = []
-    func push(_ r: Route) { path.append(r) }
+// Features/Library/LibraryView.swift
+enum LibraryRoute: Hashable {
+    case scene(String), tag(String), performer(String), studio(String), group(String)
+    case performerCreate, performerEdit(String), performerMerge(id: String, name: String)
+    case studioCreate, studioEdit(String)
+    case groupCreate, groupEdit(Group)
 }
 ```
 
-- `NavigationStack(path:)` + `Route` 枚举，替代 Flutter 里的 `Navigator.push`；深度可序列化，便于恢复。
+- `NavigationStack(path:)` + 强类型路由，替代 Flutter 里的 `Navigator.push`；每个顶层标签各自持有栈，切换标签不丢栈、不丢滚动位置。
+- 资料库四个子页共用一个栈：分段控件在栈根部，进入详情后路由接管；子页模型由 `LibraryView` 持有，切页签不重拉数据。
 - 多选批量：用 `Set<String>` 的 `SelectionState`，与列表滚动解耦（Flutter 版这里是状态耦合最重的地方）。
 - 页面级状态一律 `@Observable` class，用 `@State` 持有，不搞全局单例（`AppSettings` 除外，它需要被锁屏、主题、语言同时观察）。
+- **不设全局 Router**：会话（`AppSession`）按档案重建，路由状态必须随会话一起销毁，集中式 Router 反而容易把旧档案的页面栈带过来（Flutter 版换服务器后搜索缓存串库是同类问题）。
 
 ## 9. 本地化
 
-- String Catalog（`.xcstrings`），三种语言：`zh-Hans`、`en`、`ja`。Flutter 侧 695 条文案，迁移时先导 P0 页面（登录、短片、设置）的词条，其余按里程碑补。
+- 文案用中文原文作键，两份形态同源：`Resources/Localizable.xcstrings`（sourceLanguage `zh-Hans`，`en` / `ja` 全量，758 条）与 `Core/Support/L10n` 的运行期查表。页面与模型都走 `L10n.t`：视图传 `settings.language`，模型用 `L10n.current`（由 `SettingsStore` 注入）；插值文案用 `L10n.t(template, language, args)` 替换 `{key}`。未收录的键一律回落中文，不会出现空文本。
+- 启动性能可观测：`LaunchMetrics` 在装配时记起点，`RootView.onAppear` 记首帧、列表首次成功加载记首屏；`GraphQLTransport` 与图片解码各自打 signpost（subsystem `com.gtx2090ti.stashgo.native`，category `network` / `image` / `launch`），Instruments 里直接过滤。
 - 复数与日期用 `FormatStyle`，不要手写 `"N 岁"` 的拼接：`age.formatted(.number)` + 本地化模板。
 - 语言切换后根视图重建（`id(Locale)`），与 Flutter 版 `ValueKey('root-...')` 的做法等价。
 
@@ -152,12 +172,13 @@ enum Route: Hashable {
 
 | 曾经的坑 | 原生设计对策 |
 |---|---|
-| 工作室名搜索 422：0.31 的 `SceneFilterType` 没有 `studio_id`，正确是 `studios` + `INCLUDES` | 请求构造层统一从 introspection 取字段，**编译期不允许硬编码筛选键** |
-| 合并搜索 `count` 虚高导致页码错乱 | count 走「只查 id」全量并集 |
+| 工作室名搜索 422：0.31 的 `SceneFilterType` 没有 `studio_id`，正确是 `studios` + `INCLUDES` | 筛选键集中在 `SceneFilter.toJSON()`；`studios` 是否可用由 introspection 探测后决定，不散落硬编码 |
+| 合并搜索 `count` 虚高导致页码错乱 | count 走「只查 id」全量并集；任一路失败则退回已合并条数，**绝不把各路 count 相加** |
 | 冷启动后网络超时设置丢失 | 设置在 `App.init` 里同步载入，再建任何 `URLSession` |
 | 后台快照漏内容 | `scenePhase` 的 `.inactive` 阶段就遮挡 |
 | 锁屏 fail-open（路由未就绪时提前置位） | 锁状态只由「已解锁」单调推进，路由就绪前不判定通过 |
-| 设置页每次 rebuild 重发 introspection | 缓存键 = 档案 + 地址 + 密钥，写入处单一 |
+| 设置页每次 rebuild 重发 introspection | introspection 结果按 `StashAPI` 实例缓存，换档案 / 改地址即随会话重建 |
+| 换服务器后搜索缓存串库 | 搜索缓存与筛选选项缓存都按 `AppSession` 隔离，会话以整个档案为 id 重建 |
 | 削刮写回把已有标签冲掉（服务端 `tag_ids` 全量替换） | 写回前客户端做并集，单测覆盖 |
 | 名字冲突导致整次写回失败 | 冲突只跳过该字段，其余照常提交 |
 
@@ -166,7 +187,7 @@ enum Route: Hashable {
 - **无法在本机编译**：我这边是 Linux，没有 Xcode 26 / iOS SDK。所有代码交付都需你在 Mac 上 `xcodegen generate && xcodebuild` 验证；我会把工程定义写成可审的 `project.yml`，减少「打不开工程」这类问题。
 - **iOS 26 API 细节**：Liquid Glass 相关 API 的最终签名以你本机 SDK 为准，文档里只写方向，不写死调用。
 - **Stash 版本差异**：0.31.0 / 0.31.1 / 未来 0.32 的字段差异靠 introspection 兜，但**降级路径必须在有旧版本服务器时实测**，我这里造不出环境。
-- **性能未知**：图片缓存与无限滚动的实际表现要真机 profile，设计目标（首屏 200 条不掉帧）需在 M2 用 Instruments 验证。
+- **性能未知**：图片缓存与无限滚动的实际表现要真机 profile，设计目标（首屏 200 条不掉帧）需在 M2 用 Instruments 验证。M7 已把冷启动拆成「首帧 / 首屏」两段并在诊断页展示，剖面时按上面的 signpost 过滤。
 
 ## 14. project.yml 草案
 

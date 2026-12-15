@@ -14,8 +14,12 @@ final class SettingsStore {
     private(set) var profiles: [ServerProfile] = []
     private(set) var currentProfileID: UUID?
     private(set) var appearance: Appearance = .system
+    private(set) var language: AppLanguage = .system
     private(set) var safeMode = false
     private(set) var biometricLock = false
+    /// 本次会话是否已通过生物识别验证。内存态，重启即失效（对齐 Flutter 的
+    /// `unlockedThisSession`）。
+    private(set) var unlockedThisSession = false
     private(set) var lastSwitchReason = ""
     private(set) var lastLatencyMs = -1
     private(set) var requestTimeout: TimeInterval = 10
@@ -29,6 +33,7 @@ final class SettingsStore {
     private enum Keys {
         static let current = "current_profile"
         static let appearance = "appearance"
+        static let language = "language"
         static let safeMode = "safe_mode"
         static let biometricLock = "biometric_lock"
         static let requestTimeout = "request_timeout"
@@ -42,6 +47,8 @@ final class SettingsStore {
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         loadProfiles()
         loadPreferences()
+        // 模型层（toast / 错误文案）不经过 SwiftUI Environment，靠这个静态值取语言。
+        L10n.current = language
     }
 
     // MARK: - 派生
@@ -116,14 +123,32 @@ final class SettingsStore {
         defaults.set(value.rawValue, forKey: Keys.appearance)
     }
 
+    func setLanguage(_ value: AppLanguage) {
+        language = value
+        L10n.current = value
+        defaults.set(value.rawValue, forKey: Keys.language)
+    }
+
     func setSafeMode(_ value: Bool) {
         safeMode = value
         defaults.set(value, forKey: Keys.safeMode)
     }
 
+    /// 关闭生物识别锁时同时清掉会话解锁标记（与 Flutter 的 `setBiometricLock` 一致）。
     func setBiometricLock(_ value: Bool) {
         biometricLock = value
+        if !value { unlockedThisSession = false }
         defaults.set(value, forKey: Keys.biometricLock)
+    }
+
+    /// 验证通过：本会话不再拦截。
+    func markUnlocked() {
+        unlockedThisSession = true
+    }
+
+    /// 回前台 / 手动锁定时要求重新验证。
+    func resetUnlocked() {
+        unlockedThisSession = false
     }
 
     func setTimeout(request: TimeInterval?, resource: TimeInterval?) {
@@ -183,6 +208,10 @@ final class SettingsStore {
         if let raw = defaults.string(forKey: Keys.appearance),
            let value = Appearance(rawValue: raw) {
             appearance = value
+        }
+        if let raw = defaults.string(forKey: Keys.language),
+           let value = AppLanguage(rawValue: raw) {
+            language = value
         }
         safeMode = defaults.bool(forKey: Keys.safeMode)
         biometricLock = defaults.bool(forKey: Keys.biometricLock)
