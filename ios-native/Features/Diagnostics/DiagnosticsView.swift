@@ -39,7 +39,7 @@ struct DiagnosticsView: View {
                 }
             }
 
-            SwiftUI.Section(header: Text(L10n.t("连接状态", language)), footer: {
+            SwiftUI.Section(header: Text(L10n.t("连接状态", language)), footer: SwiftUI.Group {
                 if !settings.lastSwitchReason.isEmpty {
                     Text(settings.lastSwitchReason)
                 }
