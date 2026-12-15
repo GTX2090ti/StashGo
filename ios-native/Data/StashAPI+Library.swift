@@ -184,13 +184,17 @@ extension StashAPI {
         return id
     }
 
-    func createStudio(name: String) async throws -> String {
+    /// 新建工作室。`extra` 与 Flutter 的 `createStudio(name, extra)` 对齐：
+    /// 资料库的新建表单会带上别名 / 链接 / 评分 / 上级工作室等字段。
+    func createStudio(name: String, extra: [String: JSONValue] = [:]) async throws -> String {
         let fields = await mutationFields()
         let mutation = fields.contains("studioCreate") ? "studioCreate" : "createStudio"
         let document = """
             mutation CreateStudio($input: StudioCreateInput!) { \(mutation)(input: $input) { id } }
             """
-        let payload: CreatedPayload = try await request(document, variables: ["input": .object(["name": .string(name)])])
+        var input: [String: JSONValue] = ["name": .string(name)]
+        for (key, value) in extra { input[key] = value }
+        let payload: CreatedPayload = try await request(document, variables: ["input": .object(input)])
         guard let id = payload.created?.id, !id.isEmpty else {
             throw StashError.server("\(mutation) 未返回 id")
         }
@@ -198,15 +202,17 @@ extension StashAPI {
     }
 
     /// 新建集合。成员短片不在创建时指定，需从短片侧写入。
-    func createGroup(name: String) async throws -> Group {
+    func createGroup(name: String, extra: [String: JSONValue] = [:]) async throws -> Group {
         let document = """
             mutation GroupCreate($input: GroupCreateInput!) {
               groupCreate(input: $input) { id name }
             }
             """
+        var input: [String: JSONValue] = ["name": .string(name)]
+        for (key, value) in extra { input[key] = value }
         let payload: GroupCreatedPayload = try await request(
             document,
-            variables: ["input": .object(["name": .string(name)])]
+            variables: ["input": .object(input)]
         )
         guard let group = payload.groupCreate else {
             throw StashError.server("groupCreate 未返回结果")

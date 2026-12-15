@@ -14,18 +14,20 @@
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
 | 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
 
-## 本轮（M2）进度
+## 本轮（M3）进度
 
 **状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
 
 | 类别 | 已实现（未编译） | 仍为未开始 |
 |---|---|---|
-| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindStudios`、`FindStudioByName`、`FindTags`、`FindTagByName`、`FindGroups`、`SceneGroups` | 演员 / 工作室 / 标签 / 集合详情、去重、刮削、任务、插件、包 |
-| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`CreateTag`、`CreateStudio`、`GroupCreate` | 演员 / 工作室 / 集合的更新与删除、合并、刮削写回、装包 |
-| 页面 | 登录、短片列表、筛选面板、短片详情、短片编辑、设置、诊断、后台任务列表 | 收藏（演员 / 工作室子页）、资料库四个子页、刮削、识别、合并、去重、统计、任务、插件、锁屏 |
-| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样 | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
+| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindPerformer`、`FindStudios`、`FindStudio`、`FindStudioByName`、`FindTags`、`FindTag`、`FindTagByName`、`FindGroups`、`FindGroup`、`SceneGroups` | 去重、刮削、任务、插件、包 |
+| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`CreateTag`、`CreateStudio`、`UpdateStudio`、`DestroyStudio`、`CreatePerformer`、`UpdatePerformer`、`DestroyPerformer`、`PerformerMerge`、`GroupCreate`、`GroupUpdate` | 刮削写回、短片合并 / 删除、装包 |
+| 页面 | 登录、短片列表、筛选面板、短片详情、短片编辑、资料库四子页（标签 / 演员 / 工作室 / 集合）、演员 / 工作室 / 集合表单、演员合并、设置、诊断、后台任务列表 | 收藏（演员 / 工作室子页）、刮削、识别、短片合并、去重、统计、任务、插件、锁屏 |
+| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样、对象类型 introspection 裁剪 | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
 
-> 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，提前落地。
+> 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，M2 提前落地；M3 把 `CreateStudio` / `GroupCreate` 扩展为带 `extra` 字段，供资料库新建表单使用。
+>
+> 集合没有删除入口：Flutter 版 `group_detail_page.dart` 也只有编辑，因此原生版不实现 `GroupDestroy`，避免两版行为不一致。
 
 ## 一、GraphQL 操作 → StashAPI
 
@@ -43,7 +45,7 @@
 | `FindStudios` | `findStudios(...)` | 工作室列表 | P1 |
 | `FindStudio` | `studio(id:)` | 工作室详情（上级 / 子工作室） | P1 |
 | `FindStudioByName` | `findStudiosByName(_:)` | 写回时按名复用，避免重名新建 | P1 |
-| `FindTags` | `findTags(...)` | 标签列表 | P1 |
+| `FindTags` | `findTagsPaged(...)` | 标签列表（分页 + 搜索） | P1 |
 | `FindTag` | `tag(id:)` | 标签详情 + 相关短片 | P1 |
 | `FindTagByName` | `findTagsByName(_:)` | 写回时按名复用 | P1 |
 | `FindGroups` | `findGroups(...)` | 集合列表 | P1 |
@@ -69,16 +71,16 @@
 | `SceneResetPlayCount` | `resetPlays(sceneID:)` | 清零已看次数 | P0 |
 | `SceneMerge` | `mergeScenes(destination:sources:)` | 合并短片 | P1 |
 | `DestroyScene` | `deleteScene(id:)` | 删除短片（需二次确认） | P1 |
-| `CreatePerformer` | `createPerformer(_:)` | 新建演员 | P1 |
-| `UpdatePerformer` | `updatePerformer(_:)` | 演员编辑 | P1 |
+| `CreatePerformer` | `createPerformer(fields:)` | 新建演员 | P1 |
+| `UpdatePerformer` | `updatePerformer(id:fields:)` | 演员编辑 | P1 |
 | `DestroyPerformer` | `deletePerformer(id:)` | 删除演员 | P1 |
-| `PerformerMerge` | `mergePerformers(destination:sources:)` | 演员合并 | P1 |
-| `CreateStudio` | `createStudio(name:)` | 新建工作室 | P1 |
-| `UpdateStudio` | `updateStudio(_:)` | 工作室编辑 | P1 |
+| `PerformerMerge` | `mergePerformers(sources:destination:)` | 演员合并 | P1 |
+| `CreateStudio` | `createStudio(name:extra:)` | 新建工作室 | P1 |
+| `UpdateStudio` | `updateStudio(id:fields:)` | 工作室编辑 | P1 |
 | `DestroyStudio` | `deleteStudio(id:)` | 删除工作室 | P1 |
 | `CreateTag` | `createTag(name:)` | 新建标签 | P1 |
-| `GroupCreate` | `createGroup(name:)` | 新建集合 | P1 |
-| `GroupUpdate` | `updateGroup(_:)` | 集合编辑（增删短片） | P1 |
+| `GroupCreate` | `createGroup(name:extra:)` | 新建集合 | P1 |
+| `GroupUpdate` | `updateGroup(id:fields:)` | 集合编辑（增删短片） | P1 |
 | `InstallPkgs` | `installPackages(_:)` | 安装刮削器包（异步任务，轮询 job） | P2 |
 
 > 另有 8 个非 GraphQL 的 REST 辅助（`version`、`metadataScan`、`generate`、`generateCovers`、`identifyScenes`、`clean`、`autoTag`、`jobQueue`、`plugins`、`reloadScrapers`），原生版同样走 REST + 轮询，对齐 Flutter 的行为即可。
@@ -118,22 +120,22 @@
 | `adaptive_grid.dart` | `Core/Support/AdaptiveGrid` | 自适应列数 | P0 |
 | `favorites_page.dart` | `Features/Favorites` | 三子页：短片 / 演员 / 工作室 | P1 |
 | `library_page.dart` | `Features/Library` | 资料库四子页：标签 / 演员 / 工作室 / 集合 | P1 |
-| `tags_page.dart` | `Features/Tag/TagList` | 标签浏览 | P1 |
-| `tag_detail_page.dart` | `Features/Tag/TagDetail` | 标签详情 + 相关短片 | P1 |
-| `performer_list_page.dart` | `Features/Performer/PerformerList` | 演员列表 | P1 |
-| `performer_detail_page.dart` | `Features/Performer/PerformerDetail` | 六组折叠表单展示 | P1 |
-| `performer_edit_page.dart` | `Features/Performer/PerformerEdit` | 编辑 | P1 |
-| `performer_create_page.dart` | `Features/Performer/PerformerCreate` | 新建 | P1 |
-| `performer_form.dart` | `Features/Performer/PerformerForm` | 编辑与新建共用表单 | P1 |
-| `performer_merge_page.dart` | `Features/Performer/PerformerMerge` | 多选源演员并入 | P1 |
-| `studio_list_page.dart` | `Features/Studio/StudioList` | 工作室列表 | P1 |
-| `studio_detail_page.dart` | `Features/Studio/StudioDetail` | 上级 / 子工作室、相关短片 | P1 |
-| `studio_edit_page.dart` | `Features/Studio/StudioEdit` | 编辑 | P1 |
-| `studio_create_page.dart` | `Features/Studio/StudioCreate` | 新建 | P1 |
-| `studio_form.dart` | `Features/Studio/StudioForm` | 共用表单 | P1 |
-| `groups_page.dart` | `Features/Group/GroupList` | 集合列表（名称 / 日期 / 短片数 / 评分排序） | P1 |
-| `group_detail_page.dart` | `Features/Group/GroupDetail` | 集合详情 | P1 |
-| `group_create_page.dart` | `Features/Group/GroupCreate` | 新建集合（全字段） | P1 |
+| `tags_page.dart` | `Features/Library/TagListView` | 标签浏览 | P1 |
+| `tag_detail_page.dart` | `Features/Library/TagDetailView` | 标签详情 + 相关短片 | P1 |
+| `performer_list_page.dart` | `Features/Library/PerformerListView` | 演员列表 | P1 |
+| `performer_detail_page.dart` | `Features/Library/PerformerDetailView` | 六组折叠表单展示 | P1 |
+| `performer_edit_page.dart` | `Features/Library/PerformerEditView` | 编辑 | P1 |
+| `performer_create_page.dart` | `Features/Library/PerformerEditView`（新建） | 新建 | P1 |
+| `performer_form.dart` | `Features/Library/PerformerEditView` + `Domain/PerformerDraft` | 编辑与新建共用表单 | P1 |
+| `performer_merge_page.dart` | `Features/Library/PerformerMergeView` | 多选源演员并入 | P1 |
+| `studio_list_page.dart` | `Features/Library/StudioListView` | 工作室列表 | P1 |
+| `studio_detail_page.dart` | `Features/Library/StudioDetailView` | 上级 / 子工作室、相关短片 | P1 |
+| `studio_edit_page.dart` | `Features/Library/StudioEditView` | 编辑 | P1 |
+| `studio_create_page.dart` | `Features/Library/StudioEditView`（新建） | 新建 | P1 |
+| `studio_form.dart` | `Features/Library/StudioEditView` + `Domain/StudioDraft` | 共用表单 | P1 |
+| `groups_page.dart` | `Features/Library/GroupListView` | 集合列表（名称 / 日期 / 短片数 / 评分排序） | P1 |
+| `group_detail_page.dart` | `Features/Library/GroupDetailView` | 集合详情 | P1 |
+| `group_create_page.dart` | `Features/Library/GroupEditView` + `Domain/GroupDraft` | 新建集合（全字段） | P1 |
 | `scrape_page.dart` | `Features/Scrape` | 三模式刮削、预览、写回 | P1 |
 | `identify_page.dart` | `Features/Identify` | 批量识别（源 + 文件夹多选） | P1 |
 | `merge_page.dart` | `Features/Scene/SceneMerge` | 搜索并合并短片 | P1 |

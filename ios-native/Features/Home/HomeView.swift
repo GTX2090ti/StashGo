@@ -40,27 +40,14 @@ struct HomeView: View {
             SceneListView(mode: .favorites)
                 .tabItem { Label("收藏", systemImage: "star") }
 
-            NavigationStack {
-                LibraryPlaceholderView()
-            }
-            .tabItem { Label("资料库", systemImage: "books.vertical") }
+            // 资料库自带 NavigationStack（四子页共用一条路由），这里不再套一层。
+            LibraryView()
+                .tabItem { Label("资料库", systemImage: "books.vertical") }
 
             NavigationStack {
                 SettingsView()
             }
             .tabItem { Label("设置", systemImage: "gearshape") }
         }
-    }
-}
-
-/// 资料库（标签 / 演员 / 工作室 / 集合）在 M3 接入。
-struct LibraryPlaceholderView: View {
-    var body: some View {
-        ContentUnavailableView(
-            "资料库",
-            systemImage: "books.vertical",
-            description: Text("标签 / 演员 / 工作室 / 集合将在 M3 接入。")
-        )
-        .navigationTitle("资料库")
     }
 }

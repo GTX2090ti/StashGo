@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1 + M2 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1 + M2 + M3 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -146,7 +146,62 @@ ios-native/
 
 1. **编辑写回语义**：Flutter 的编辑页「非空才提交」，把标题 / 日期 / 工作室清空后保存不会生效；原生版按 FEATURE_MAP 的 P0 验收改成差异提交，清空会真的写空。服务端 `tag_ids` 仍是全量替换，集合成员关系只在读到原值时才提交。
 2. **返回保持位置**：原生版不靠「清空后恢复偏移」，而是静默刷新不清空列表；排序 / 筛选变化仍回到顶部。
-3. **图片基址**：暂取档案的首选地址（内网优先），没有跟随 `NetRouter` 的实时槽位；M6 做诊断与选路时一起接。
+3. **图片基址**：暂取档案首选的地址（内网优先），没有跟随 `NetRouter` 的实时槽位；M6 做诊断与选路时一起接。
+
+## M3 已落地的文件（资料库）
+
+```
+ios-native/
+├── Domain/LibraryDrafts.swift           # PerformerDraft / StudioDraft / GroupDraft + 性别 / 环切枚举
+├── Data/
+│   ├── StashAPI+Performers.swift        # FindPerformer / UpdatePerformer / CreatePerformer /
+│   │                                    # DestroyPerformer / PerformerMerge
+│   ├── StashAPI+Studios.swift           # FindStudio / UpdateStudio / DestroyStudio
+│   ├── StashAPI+Tags.swift              # FindTag / FindTags 分页
+│   └── StashAPI+Groups.swift            # FindGroup / GroupUpdate
+├── Features/Library/
+│   ├── LibraryView.swift                # 四子页分段控件 + 统一路由
+│   ├── EntityListModel.swift            # 通用分页 / 排序 / 搜索 / 保位
+│   ├── LibraryDetailModel.swift         # 详情加载 / 收藏 / 删除 + 相关短片分页
+│   ├── EntityScenesView.swift           # 相关短片两列网格
+│   ├── TagListView.swift  TagDetailView.swift
+│   ├── PerformerListView.swift  PerformerDetailView.swift  PerformerEditView.swift
+│   ├── StudioListView.swift  StudioDetailView.swift  StudioEditView.swift
+│   ├── GroupListView.swift  GroupDetailView.swift  GroupEditView.swift
+│   └── PerformerMergeView.swift
+└── Tests/
+    ├── LibraryDraftTests.swift           # 新建跳过默认值、编辑差异、清空 null / 空串
+    └── StashAPILibraryTests.swift        # 详情字段裁剪、删除 mutation 选择、合并 / 更新请求体
+```
+
+资料库交互对照：
+
+| 交互 | Flutter 版 | 原生版 |
+|---|---|---|
+| 入口 | 顶部 TabBar 四页 | 分段控件四页；模型由 `LibraryView` 持有，切页签不重拉数据 |
+| 标签 | 一次拉全部 + 本地过滤、行式列表 | 服务端分页 + `q` 搜索、行式列表（同字段） |
+| 演员 / 工作室 | 至少 3 列网格 + 搜索 + 排序 + 添加 | 同列数规则、同一组排序 key；工作室详情只展示上级 / 子工作室与相关短片（与 Flutter 一致） |
+| 集合 | 行式列表：日期 · 工作室 · 短片数 | 同拼接顺序；仅新建 / 编辑（Flutter 也没有删除入口） |
+| 详情 | FoldSection 六组 + 相关短片 | 同分组；相关短片每页 30 条、两列 |
+| 表单 | 折叠分组、编辑只提交差异 | 系统 Form 分组，字段一致；演员 / 工作室差异提交，集合整份提交 |
+| 演员合并 | 搜索源演员多选 → performerMerge | 同；目标演员在列表里置灰不可选 |
+
+与 Flutter 的额外有意差异：
+
+1. **标签列表分页**：Flutter 一次性 `/allTags` 后本地搜索；原生版按名称分页 + 服务端搜索，首屏更快，数据集合一致。
+2. **详情返回刷新**：详情 / 表单 / 合并写回后只做静默刷新（按已加载页数重取），不清空列表、不跳顶。
+3. **削刮入口**：Flutter 的演员 / 工作室详情有「削刮（Stash-box）」按钮；原生版按里程碑留到 M4。
+
+## M3 验收（真机，逐条对照 Flutter 版）
+
+1. 资料库四个子页都能翻页；切页签再切回来，列表停在原位置且数据不重拉；
+2. 演员 / 工作室 / 集合按各自的排序白名单切换排序，服务端不报 `invalid sort`；
+3. 演员详情六组折叠字段与 Flutter 同屏对照一致；相关短片总数与列表一致；
+4. 新建演员 / 工作室 / 集合后回到列表能看到新条目，筛选面板与合并搜索立即包含它；
+5. 编辑演员只改简介时抓包确认只有 `details` 一个差异字段；清空它后服务端真的变空；
+6. 工作室清空上级后，服务端 `parent_studio` 为空（不是报错）；
+7. 演员合并后源条目消失、短片与标签归并到目标；列表自动刷新；
+8. 删除演员 / 工作室有二次确认，删除后返回列表且条目消失。
 
 ## 在 Mac 上首次编译
 
@@ -185,4 +240,4 @@ M2 验收（真机，逐条对照 Flutter 版）：
 
 ## 本轮之后的第一步
 
-M2 已把短片主链路接上，下一步按 FEATURE_MAP 进 M3：演员 / 工作室 / 标签 / 集合的列表与详情、演员合并。数据层已经具备 `findPerformers` / `findStudios` / `findGroups` / `create*` 与集合成员关系查询，M3 主要是页面与表单。同时建议在真机把 M2 的 7 条验收跑一遍——项目里所有 Swift 代码都还没经过编译器。
+M3 已把资料库四个子页与演员合并接上，下一步按 FEATURE_MAP 进 M4：刮削（片段 / 名称 / URL + Stash-box）、批量识别、短片与演员合并、去重。数据层还缺 `ScrapeSingleScene` / `ScrapePerformer` / `ScrapeStudio` / `ListScrapers` / `FindDuplicateScenes` / `SceneMerge` / `DestroyScene` 等方法。同时建议在真机把 M2 / M3 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。

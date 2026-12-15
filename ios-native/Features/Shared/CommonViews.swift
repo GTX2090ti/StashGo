@@ -17,6 +17,61 @@ struct SectionTitle: View {
     }
 }
 
+/// 可折叠区块（对齐 Flutter 的 `FoldSection`）：标题 + 摘要 + 展开内容。
+struct FoldSection<Content: View>: View {
+    let title: String
+    var summary: String = ""
+    let content: Content
+
+    @State private var isOpen: Bool
+
+    init(
+        _ title: String,
+        summary: String = "",
+        initiallyOpen: Bool = false,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.summary = summary
+        self.content = content()
+        _isOpen = State(initialValue: initiallyOpen)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) { isOpen.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.headline)
+                    if !summary.isEmpty {
+                        Text(summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+            .padding(.bottom, 4)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    content
+                }
+                .padding(.bottom, 6)
+            }
+        }
+    }
+}
+
 /// 「标签 / 值」信息行（对齐 Flutter 的 `InfoRow`）。
 struct InfoRow: View {
     let label: String
@@ -68,6 +123,35 @@ struct TapChip: View {
                 .foregroundStyle(kind.foreground)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 分页列表底部状态：加载中 / 已经到底 / 失败重试。
+struct ListFooter: View {
+    var isLoading = false
+    var errorMessage = ""
+    var isEmpty = false
+    var onRetry: () -> Void = {}
+
+    var body: some View {
+        Group {
+            if isLoading {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+            } else if !errorMessage.isEmpty {
+                Button("加载失败，点击重试") { onRetry() }
+                    .font(.footnote)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity)
+            } else if !isEmpty {
+                Text("已经到底了")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+            }
+        }
     }
 }
 

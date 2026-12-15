@@ -73,6 +73,7 @@ actor StashAPI {
 
     private var mutationFieldCache: Set<String>?
     private var inputFieldCache: [String: Set<String>] = [:]
+    private var objectFieldCache: [String: Set<String>] = [:]
     private var sceneFilterHasStudios: Bool?
 
     /// Mutation 类型支持哪些字段。0.31+ 把 generate / autoTag / clean 改名为
@@ -89,6 +90,16 @@ actor StashAPI {
         if let cached = inputFieldCache[typeName] { return cached }
         let fields = await fields(of: typeName, input: true)
         if !fields.isEmpty { inputFieldCache[typeName] = fields }
+        return fields
+    }
+
+    /// 某个对象类型（Performer / Studio / …）支持哪些字段。
+    /// 详情查询用它裁剪选择集：旧版服务器缺 `death_date` 这类字段时整条查询会报错，
+    /// 与 Flutter 版 `performerFields()` / `studioFields()` 的口径一致。
+    func objectFields(_ typeName: String) async -> Set<String> {
+        if let cached = objectFieldCache[typeName] { return cached }
+        let fields = await fields(of: typeName, input: false)
+        if !fields.isEmpty { objectFieldCache[typeName] = fields }
         return fields
     }
 

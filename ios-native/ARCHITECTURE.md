@@ -105,6 +105,7 @@ final class BatchTaskCenter {
 - 无限滚动：最后 5 个元素出现时预取下一页。
 - **返回保持位置**靠「不清空 `items` + `scrollPosition(id:)`」实现：详情 / 编辑写回后只按已加载页数做静默刷新，元素 id 基本不变，滚动位置自然保持；只有排序 / 筛选 / 搜索变化才回到顶部。Flutter 版因为刷新时清空列表，两次修复才稳住这个行为。
 - 图片：请求带鉴权头，ImageIO 降采样到卡片实际像素，内存 LRU 上限 200 MB + `URLCache`。
+- 资料库四个子页复用同一套 `EntityListModel<Item>`（分页 / 排序 / 搜索 / 保位），详情页的相关短片由 `EntityScenesModel` 单独分页，避免把详情页整页重载。
 - 搜索：标题 / 路径 / 详情 + 演员 + 标签 + 工作室四路并行（`async let`），合并去重后按需补齐；结果按「档案 + 关键词 + 排序 + 方向 + 筛选」缓存 60 秒，任何写操作使其失效——**这是 Flutter v1.7.0 的性能核心，不要退化成串行**。
 - 精确总数：`count` 用「只查 id」的全量请求算并集，不能把四路 count 相加（会虚高，分页页码错乱）。
 
@@ -120,23 +121,29 @@ final class BatchTaskCenter {
 
 ## 8. 导航与状态
 
+实际实现按「功能各自持有 `NavigationStack` + 本功能的强类型路由枚举」落地，不再引入全局 `Router`：
+
 ```swift
-enum Route: Hashable {
-    case scene(id: String), sceneEdit(id: String), scrapeScene(id: String)
-    case performer(id: String), performerEdit(id: String), performerMerge(into: String)
-    case studio(id: String), tag(id: String), group(id: String)
-    case tasks, plugins, scraperPackages, stats, diagnostics, netLog, settings
+// Features/SceneList/SceneListView.swift
+enum SceneRoute: Hashable {
+    case detail(String)
+    case edit(String)
 }
 
-@Observable final class Router {
-    var path: [Route] = []
-    func push(_ r: Route) { path.append(r) }
+// Features/Library/LibraryView.swift
+enum LibraryRoute: Hashable {
+    case scene(String), tag(String), performer(String), studio(String), group(String)
+    case performerCreate, performerEdit(String), performerMerge(id: String, name: String)
+    case studioCreate, studioEdit(String)
+    case groupCreate, groupEdit(Group)
 }
 ```
 
-- `NavigationStack(path:)` + `Route` 枚举，替代 Flutter 里的 `Navigator.push`；深度可序列化，便于恢复。
+- `NavigationStack(path:)` + 强类型路由，替代 Flutter 里的 `Navigator.push`；每个顶层标签各自持有栈，切换标签不丢栈、不丢滚动位置。
+- 资料库四个子页共用一个栈：分段控件在栈根部，进入详情后路由接管；子页模型由 `LibraryView` 持有，切页签不重拉数据。
 - 多选批量：用 `Set<String>` 的 `SelectionState`，与列表滚动解耦（Flutter 版这里是状态耦合最重的地方）。
 - 页面级状态一律 `@Observable` class，用 `@State` 持有，不搞全局单例（`AppSettings` 除外，它需要被锁屏、主题、语言同时观察）。
+- **不设全局 Router**：会话（`AppSession`）按档案重建，路由状态必须随会话一起销毁，集中式 Router 反而容易把旧档案的页面栈带过来（Flutter 版换服务器后搜索缓存串库是同类问题）。
 
 ## 9. 本地化
 
