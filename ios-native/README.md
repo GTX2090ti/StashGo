@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1～M6 代码已落地，M7 补齐文案全量 / 无障碍 / 性能观测（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、任务 / 插件 / 削刮器包、安全模式 / 生物锁 / 三语切换 / 网络日志、744 条 String Catalog 与启动打点），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1～M8 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、批量识别、统计、任务 / 插件 / 削刮器包、安全模式 / 生物锁 / 三语切换 / 网络日志 / 链路自愈、758 条 String Catalog 与启动打点），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -42,11 +42,11 @@
 ios-native/
 ├── project.yml                  # XcodeGen 工程定义
 ├── README.md  ARCHITECTURE.md  FEATURE_MAP.md
-├── Resources/                   # Localizable.xcstrings（744 条，zh-Hans + en + ja）
-├── App/                         # App 入口、根路由、依赖装配
+├── Resources/                   # Localizable.xcstrings（758 条，zh-Hans + en + ja）
+├── App/                         # App 入口、根路由、依赖装配、链路自愈装配
 ├── Core/
 │   ├── GraphQL/                 # 请求构造、错误映射、introspection 裁剪
-│   ├── Network/                 # NetHealth（内网/外网选路）、日志
+│   ├── Network/                 # NetHealth（链路失败阈值 / 冷却）与日志
 │   ├── Storage/                 # Keychain、档案文件、偏好
 │   └── Support/                 # 日期/大小格式化、图片加载与缓存
 ├── Domain/                      # 模型（Scene / Performer / Studio / Tag / Group …）
@@ -71,6 +71,7 @@ ios-native/
 | M5 | 任务队列、扫描、生成封面与全量生成选项、插件页、刮削器包页 | 任务进度实时刷新，安装刮削器包后自动重载 |
 | M6 | 安全模式（打码 + 快照遮挡）、生物锁、外观与语言、诊断 / 网络日志 | 后台切换器里看不到内容；三语切换即时生效 |
 | M7 | 打磨：String Catalog 全量、无障碍标签、性能剖析、测试补全 | 无编译警告；冷启动到列表首屏 ≤ 1.5s（内网） |
+| M8 | 收口：插值文案迁移、批量识别页、统计页、链路失败自愈 | 识别提交参数与 Flutter 一致；统计 13 项与 Flutter 同值；断网两次后日志出现「查询链路失败…重建会话」 |
 
 ## M1 已落地的文件
 
@@ -147,7 +148,7 @@ ios-native/
 
 1. **编辑写回语义**：Flutter 的编辑页「非空才提交」，把标题 / 日期 / 工作室清空后保存不会生效；原生版按 FEATURE_MAP 的 P0 验收改成差异提交，清空会真的写空。服务端 `tag_ids` 仍是全量替换，集合成员关系只在读到原值时才提交。
 2. **返回保持位置**：原生版不靠「清空后恢复偏移」，而是静默刷新不清空列表；排序 / 筛选变化仍回到顶部。
-3. **图片基址**：暂取档案首选的地址（内网优先），没有跟随 `NetRouter` 的实时槽位；等做 NetRouter 双侧测速时一起接（M6 只补了诊断展示）。
+3. **图片基址**：取档案首选的地址（内网优先），不跟随运行期换槽；诊断页只展示真实延迟，不做双侧测速（Flutter 也没有）。
 
 ## M3 已落地的文件（资料库）
 
@@ -338,10 +339,10 @@ M6 的隐私与语言交互对照：
 
 M6 与 Flutter 的有意差异：
 
-1. **文案覆盖**：`L10n` 现在收录 744 条（695 条全部来自 Flutter 表，49 条原生独有）；`Resources/Localizable.xcstrings` 是同一份数据的 String Catalog 形态（sourceLanguage `zh-Hans` + `en` / `ja`）。尚未逐个改写页面里的中文字面量调用，具体见 M7 一节。
+1. **文案覆盖**：`L10n` 现在收录 758 条（695 条全部来自 Flutter 表，63 条原生独有）；`Resources/Localizable.xcstrings` 是同一份数据的 String Catalog 形态（sourceLanguage `zh-Hans` + `en` / `ja`）。M8 起插值文案也走 `L10n.t`，见 M8 一节。
 2. **日志字段**：原生 `NetLog.Entry` 本来就没有 category / title，导出格式为「时间 [级别] 方法 URL · HTTP · 耗时 · 消息」，与 Flutter 的字段顺序不同但信息等价。
 3. **生物锁开关**：设备不支持生物识别时，原生版允许把手上的开关关掉（只禁止再打开），Flutter 是整行禁用。
-4. **两侧独立测速**：诊断页只显示当前生效地址的实测延迟；LAN / WAN 各自探测属于 NetRouter（仍未实现），没有伪造数据。
+4. **两侧独立测速**：诊断页只显示当前生效地址的实测延迟；LAN / WAN 各自探测 Flutter 版也没有，原生版不造这个能力。
 
 M6 验收（真机，逐条对照 Flutter 版）：
 
@@ -359,7 +360,7 @@ M6 验收（真机，逐条对照 Flutter 版）：
 
 ```
 ios-native/
-├── Resources/Localizable.xcstrings      # 744 条：zh-Hans 原文 + en / ja（695 条来自 Flutter）
+├── Resources/Localizable.xcstrings      # 758 条：zh-Hans 原文 + en / ja（695 条来自 Flutter）
 ├── Core/Support/L10n.swift              # 同一份数据的运行期查表（分块字典，避免超大字典字面量）
 ├── Core/Support/PerformanceMetrics.swift # LaunchMetrics + network / image / launch 三个 signpost
 ├── App/AppContainer.swift               # 装配时 begin()，记录冷启动起点
@@ -369,16 +370,16 @@ ios-native/
 └── Tests/{L10nTests,LaunchMetricsTests}.swift # 全量覆盖断言、里程碑换算
 ```
 
-**文案全量**：`lib/l10n/translations_{en,ja}.dart` 的 695 条按同一套「中文原文为键」约定导入，追加 49 条原生独有文案（锁屏、隐私、网络日志、性能），共 744 条；`L10n.stringCount` 与 `L10nTests` 会盯住这个数字，缺翻译会直接断言失败。
+**文案全量**：`lib/l10n/translations_{en,ja}.dart` 的 695 条按同一套「中文原文为键」约定导入，追加 63 条原生独有文案（锁屏、隐私、网络日志、性能、M8 插值补充），共 758 条；`L10n.stringCount` 与 `L10nTests` 会盯住这个数字，缺翻译会直接断言失败。
 
-**两层策略（现状与后续）**：
+**两层策略**：
 
 | 层 | 覆盖 | 说明 |
 |---|---|---|
-| `L10n.t(中文, 语言)` | 设置 / 锁屏 / 网络日志 / 诊断 / 标签页 / 共享组件（`StatusView`、`ListFooter`、`RemoteImage` 打码提示） | 已逐个调用点改写，切换即时生效 |
-| `String Catalog` | 其余页面的 `Text("中文")` / `Button("中文")` 字面量 | 交由 Xcode 编译进 bundle 后按语言解析；`sourceLanguage` 为 `zh-Hans`，`en` / `ja` 均已翻译 |
+| `L10n.t(中文, 语言)` / 插值重载 `L10n.t(模板, 语言, 参数)` | 全部页面与模型（含 toast / 错误文案，模型侧用 `L10n.current`） | 已逐个调用点改写，切换即时生效；缺参保留 `{key}` 便于发现漏传 |
+| `String Catalog` | 与 `L10n` 同源的 758 条（`zh-Hans` 原文 + `en` / `ja`） | 交由 Xcode 编译进 bundle，供后续改用 `String(localized:)` 与系统级本地化 |
 
-剩余工作是「调用点迁移」：把 `Text("… \(value) …")` 这类插值文案改成 `L10n.t`（Flutter 的 695 条里有大量带 `{name}` 的条目，已随表导入，等页面逐个接）。
+M8 已把剩余页面的插值文案（`"… \(value) …"`）全部改成模板 + 参数；`Core` / `Data` 里少数作为兜底的错误串仍保留中文，由各页面上层的 `加载失败：{error}` 等条目包住显示。
 
 **无障碍**：
 
@@ -442,6 +443,39 @@ M2 验收（真机，逐条对照 Flutter 版）：
 7. 多选批量收藏 / 评分 / 标签后，切到 Web UI 复核结果一致；右上角任务按钮能看到进度，连续失败会中止。
 
 
+## M8 已落地的文件（插值文案 / 批量识别 / 统计 / 链路自愈）
+
+```
+ios-native/
+├── Core/Support/L10n.swift              # + 插值重载 t(template, language, args) 与模型侧 L10n.current
+├── Core/Network/NetHealth.swift         # 链路层失败阈值 2 / 冷却 20s（注入时钟，可单测）
+├── Domain/IdentifyModels.swift          # IdentifySource / IdentifyOptions
+├── Domain/StatsModels.swift             # LibraryStats（全可选字段）+ StatsFormat
+├── Data/StashAPI+Identify.swift         # metadataIdentify / identify，按 introspection 裁剪
+├── Data/StashAPI+Stats.swift            # stats 查询（20s 超时）
+├── Features/Identify/Identify{Model,View}.swift
+├── Features/Stats/Stats{Model,View}.swift
+└── Tests/StashAPIIdentifyTests.swift  StatsTests.swift  NetHealthTests.swift
+```
+
+M8 与 Flutter 的对照要点：
+
+| 项 | Flutter | 原生 |
+|---|---|---|
+| 识别来源 | 刮削器 + Stash-box，列表顺序即优先级 | 同；`stash_box_endpoint`（不是单片刮削的 `stash_box_index`） |
+| 识别选项 | 封面开、organized 关、跳过多匹配、跳过单名演员 | 同；字段不存在时不下发 |
+| 识别范围 | 全部 / 指定文件夹多选（可搜索） | 同；未选来源或未选文件夹都在本地拦截 |
+| 统计 | 13 项，分组数 `group_count ?? movie_count` | 同；体积 ≥100 不留小数，时长三档 |
+| 自愈 | 连续 2 次链路失败重建 http.Client | 同；重建 URLSession + NetLog 记一条 |
+
+M8 验收（真机，逐条对照 Flutter 版）：
+
+1. 设置 → 媒体库工具 → 批量识别：只勾 Stash-box 提交，抓包确认 `sources` 是 `[{source:{stash_box_endpoint:…}}]`（0.31+）且带 `options`；提交后到「Stash 任务」能看到识别任务；
+2. 改成「指定文件夹」但不勾目录点提交，只弹提示、不发请求；勾两个目录后 toast 显示「共 2 个文件夹」，请求里 `paths` 只有这两条；
+3. 设置 → 媒体库工具 → 统计：13 张卡片数值与 Web UI / Flutter 版一致；下拉刷新重新取数；杀掉网络后显示「统计查询失败」+ 重试；
+4. 断网状态连续触发两次请求（如列表下拉两次），网络日志出现一条「查询链路失败…重建会话丢弃吊死连接」，恢复网络后请求正常；
+5. 切换 English / 日本語 后，批量识别、统计、列表批量提示、错误 toast 都跟随语言变化。
+
 ## 本轮之后的第一步
 
-M7 已把文案做成全量（744 条 + String Catalog）、给主要交互补上 VoiceOver 语义，并把冷启动拆成「首帧 / 首屏」两段可观测指标。真正跑剖面要在 Mac 上用 Instruments（过滤条件写在 M7 一节），本环境只能保证代码就位。接下来：真机跑 M2–M7 验收 → 把剩余页面的字面量迁到 `L10n.t` → 补 `Features/Identify`（批量识别）、`Features/Stats`（统计）与 NetRouter 双侧测速。所有 Swift 代码都还没经过编译器，第一次 `xcodebuild test` 的报错请贴回来。
+M8 收口了最后四块功能缺口（插值文案、批量识别、统计、链路自愈），FEATURE_MAP 里只剩「收藏的演员 / 工作室子页」与 Releases 未开始。接下来：真机跑 M2–M8 验收 → 补剩下的两个页面 → 把 `xcodebuild test` 的第一次报错贴回来。所有 Swift 代码都还没经过编译器，测试也一次没跑过，**没有任何一项可以标「已验证」**。

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(AppContainer.self) private var container
+    @Environment(SettingsStore.self) private var settings
     @State private var model: LoginModel?
 
     var body: some View {
@@ -77,7 +78,10 @@ struct LoginView: View {
                 case .idle:
                     EmptyView()
                 case .succeeded(let version):
-                    Label("已连接 · Stash \(version)", systemImage: "checkmark.circle.fill")
+                    Label(
+                        L10n.t("已连接 · Stash {version}", settings.language, ["version": version]),
+                        systemImage: "checkmark.circle.fill"
+                    )
                         .foregroundStyle(.green)
                 case .failed(let message):
                     Label(message, systemImage: "exclamationmark.triangle.fill")

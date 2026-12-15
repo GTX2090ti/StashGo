@@ -159,7 +159,7 @@ final class ScraperPackagesModel {
             try await api.reloadScrapers()
             showToast("已重新加载削刮器")
         } catch {
-            showToast("重新加载失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("重新加载失败：{error}", ["error": Self.message(for: error)]), isError: true)
         }
     }
 
@@ -190,9 +190,9 @@ final class ScraperPackagesModel {
                 installed = refreshed
             }
             picked.removeAll()
-            showToast("已安装 \(plan.count) 个包并重新加载削刮器")
+            showToast(L10n.t("已安装 {count} 个包并重新加载削刮器", ["count": plan.count]))
         } catch {
-            showToast("安装失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("安装失败：{failure}", ["failure": Self.message(for: error)]), isError: true)
         }
     }
 
@@ -207,13 +207,13 @@ final class ScraperPackagesModel {
             if Task.isCancelled { return }
             guard let job = try? await api.findJob(jobID) else { return }
             let percent = job.progress.map { " \(Int($0.rounded()))%" } ?? ""
-            installMessage = "安装中（\(job.statusText)\(percent)）"
+            installMessage = L10n.t("安装中（{status}{pct}）", ["status": job.statusText, "pct": percent])
             if job.statusKind == .finished { return }
             if job.isFailed {
                 if let detail = job.error, !detail.isEmpty {
                     throw StashError.server(detail)
                 }
-                throw StashError.server("安装任务\(job.statusText)")
+                throw StashError.server(L10n.t("安装任务{status}", ["status": job.statusText]))
             }
         }
     }

@@ -33,8 +33,8 @@ struct ServerProfile: Identifiable, Codable, Sendable, Equatable {
     }
 
     /// 图片基址：内网优先、回退外网。
-    /// 注意这是配置里的首选地址，不是当前探测出的生效槽位；严格跟随选路要等
-    /// NetRouter（M6 诊断页）落地后再接。
+    /// 注意这是配置里的首选地址，不是运行期换槽后的生效槽位；Flutter 版同样
+    /// 不跟随选路（没有双侧测速），原生版保持一致。
     var imageBaseURL: String {
         URLNormalizer.base(lanURL.isEmpty ? wanURL : lanURL)
     }

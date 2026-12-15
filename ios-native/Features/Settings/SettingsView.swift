@@ -166,6 +166,12 @@ struct SettingsView: View {
                 NavigationLink(L10n.t("重复短片去重", language)) {
                     DuplicatesView()
                 }
+                NavigationLink(L10n.t("批量识别", language)) {
+                    IdentifyView()
+                }
+                NavigationLink(L10n.t("统计", language)) {
+                    StatsView()
+                }
             } header: {
                 Text(L10n.t("媒体库工具", language))
             } footer: {

@@ -59,10 +59,10 @@ final class SceneDetailModel {
         do {
             let count = try await api.addPlay(sceneID: current.id)
             scene = current.applying(playCount: count)
-            showToast("已标记已看（\(count) 次）")
+            showToast(L10n.t("已标记已看（{count} 次）", ["count": count]))
             await search.invalidate()
         } catch {
-            showToast("标记已看失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("标记已看失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 
@@ -76,7 +76,7 @@ final class SceneDetailModel {
             showToast("已重置已看")
             await search.invalidate()
         } catch {
-            showToast("重置失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("重置失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 
@@ -90,7 +90,7 @@ final class SceneDetailModel {
             primaryFileID = fileID
             showToast("已设为默认文件")
         } catch {
-            showToast("设置失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("设置失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 
@@ -103,7 +103,7 @@ final class SceneDetailModel {
             try await api.generateCovers(sceneIDs: [current.id])
             showToast("已提交生成封面任务，可到「Stash 任务」查看进度")
         } catch {
-            showToast("生成封面失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("生成封面失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 

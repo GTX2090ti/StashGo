@@ -10,6 +10,7 @@ struct SceneEditView: View {
     var onSaved: () -> Void = {}
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var model: SceneEditModel?
@@ -228,7 +229,7 @@ struct SceneEditView: View {
                 }
             }
 
-            Section("演员（\(draft.performerIDs.count)）") {
+            Section(L10n.t("演员（{count}）", settings.language, ["count": draft.performerIDs.count])) {
                 chipRow(
                     ids: draft.performerIDs,
                     name: { id in
@@ -239,7 +240,7 @@ struct SceneEditView: View {
                 Button("选择演员") { showPerformerPicker = true }
             }
 
-            Section("标签（\(draft.tagIDs.count)）") {
+            Section(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count])) {
                 chipRow(
                     ids: draft.tagIDs,
                     name: { id in model.options.tags.first { $0.id == id }?.name ?? id },
@@ -276,7 +277,7 @@ struct SceneEditView: View {
                     }
                 }
             } header: {
-                Text("集合（\(draft.groupIDs.count)）")
+                Text(L10n.t("集合（{count}）", settings.language, ["count": draft.groupIDs.count]))
             }
 
             Section("URL（每行一个）") {
@@ -301,7 +302,11 @@ struct SceneEditView: View {
             }
 
             Section {
-                Text("本次将提交 \(model.changedFieldCount) 个改动字段；未改动的字段不会发送。")
+                Text(L10n.t(
+                    "本次将提交 {count} 个改动字段；未改动的字段不会发送。",
+                    settings.language,
+                    ["count": model.changedFieldCount]
+                ))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

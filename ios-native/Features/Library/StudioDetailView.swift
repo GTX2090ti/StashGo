@@ -8,6 +8,7 @@ struct StudioDetailView: View {
     var openScene: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var model: LibraryDetailModel<Studio>?
@@ -111,7 +112,11 @@ struct StudioDetailView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("确定删除「\(model.item?.name ?? "此工作室")」吗？\n已有短片不会受影响，但工作室档案会被永久删除。")
+            Text(L10n.t(
+                "确定删除「{name}」吗？\n已有短片不会受影响，但工作室档案会被永久删除。",
+                settings.language,
+                ["name": model.item?.name ?? L10n.t("此工作室", settings.language)]
+            ))
         }
         .sheet(isPresented: $showScrape) {
             if let studio = model.item {
@@ -156,13 +161,13 @@ struct StudioDetailView: View {
                     .padding(.top, 10)
 
                 if studio.sceneCount > 0 {
-                    Text("短片数：\(studio.sceneCount)")
+                    Text(L10n.t("短片数：{count}", settings.language, ["count": studio.sceneCount]))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 if studio.rating100 > 0 {
-                    Text("评分：\(Formatters.rating(studio.rating100))")
+                    Text(L10n.t("评分：{rating}", settings.language, ["rating": Formatters.rating(studio.rating100)]))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -173,7 +178,7 @@ struct StudioDetailView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.up.left.square")
                                 .font(.caption)
-                            Text("上级工作室：\(studio.parentName)")
+                            Text(L10n.t("上级工作室：{name}", settings.language, ["name": studio.parentName]))
                                 .font(.footnote)
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -186,7 +191,7 @@ struct StudioDetailView: View {
                 }
 
                 if !studio.childStudios.isEmpty {
-                    SectionTitle("子工作室（\(studio.childStudios.count)）")
+                    SectionTitle(L10n.t("子工作室（{count}）", settings.language, ["count": studio.childStudios.count]))
                     ForEach(studio.childStudios) { child in
                         NavigationLink(value: LibraryRoute.studio(child.id)) {
                             HStack(spacing: 10) {

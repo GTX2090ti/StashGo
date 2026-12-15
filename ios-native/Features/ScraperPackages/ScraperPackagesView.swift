@@ -5,6 +5,7 @@ import SwiftUI
 /// 安装后自动 `reloadScrapers`，不必重启容器；依赖会按 `requires` 自动补齐。
 struct ScraperPackagesView: View {
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: ScraperPackagesModel?
     @State private var tab = 0
     @State private var showInstallConfirm = false
@@ -41,8 +42,12 @@ struct ScraperPackagesView: View {
             } else {
                 VStack(spacing: 0) {
                     Picker("视图", selection: $tab) {
-                        Text("已安装 (\(model.installed.count))").tag(0)
-                        Text("可安装 (\(model.isLoadingAvailable ? "…" : "\(model.available.count)"))").tag(1)
+                        Text(L10n.t("已安装 ({count})", settings.language, ["count": model.installed.count])).tag(0)
+                        Text(L10n.t(
+                            "可安装 ({count})",
+                            settings.language,
+                            ["count": model.isLoadingAvailable ? "…" : "\(model.available.count)"]
+                        )).tag(1)
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 14)
@@ -88,7 +93,7 @@ struct ScraperPackagesView: View {
             }
         }
         .confirmationDialog(
-            "安装 \(model.installPlan.count) 个包",
+            L10n.t("安装 {count} 个包", settings.language, ["count": model.installPlan.count]),
             isPresented: $showInstallConfirm,
             titleVisibility: .visible
         ) {
@@ -130,7 +135,7 @@ struct ScraperPackagesView: View {
                                 .lineLimit(2)
                         }
                         if !package.requires.isEmpty {
-                            Text("依赖：\(package.requires.joined(separator: "、"))")
+                            Text(L10n.t("依赖：{deps}", settings.language, ["deps": package.requires.joined(separator: "、")]))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -202,7 +207,7 @@ struct ScraperPackagesView: View {
                         Text("正在读取索引…").font(.footnote).foregroundStyle(.secondary)
                     }
                 } else if !model.availableError.isEmpty {
-                    Text("可安装包加载失败：\(model.availableError)")
+                    Text(L10n.t("可安装包加载失败：{error}", settings.language, ["error": model.availableError]))
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 } else if model.filteredAvailable.isEmpty {
@@ -220,7 +225,7 @@ struct ScraperPackagesView: View {
         .searchable(
             text: $model.searchText,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "在已加载的 \(model.available.count) 个包里搜索"
+            prompt: L10n.t("在已加载的 {count} 个包里搜索", settings.language, ["count": model.available.count])
         )
         .safeAreaInset(edge: .bottom) {
             if !model.picked.isEmpty {
@@ -231,7 +236,10 @@ struct ScraperPackagesView: View {
                     Button {
                         showInstallConfirm = true
                     } label: {
-                        Label("安装 \(model.picked.count) 个", systemImage: "arrow.down.app")
+                        Label(
+                            L10n.t("安装 {count} 个", settings.language, ["count": model.picked.count]),
+                            systemImage: "arrow.down.app"
+                        )
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.isInstalling)
@@ -278,7 +286,7 @@ struct ScraperPackagesView: View {
                             .lineLimit(2)
                     }
                     if !package.requires.isEmpty {
-                        Text("依赖：\(package.requires.joined(separator: "、"))")
+                        Text(L10n.t("依赖：{deps}", settings.language, ["deps": package.requires.joined(separator: "、")]))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

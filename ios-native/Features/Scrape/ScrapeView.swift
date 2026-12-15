@@ -12,6 +12,7 @@ struct ScrapeView: View {
     var onApplied: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @State private var model: ScrapeModel?
 
@@ -166,7 +167,14 @@ struct ScrapeView: View {
     private func namePicker(_ model: ScrapeModel) -> some View {
         @Bindable var model = model
 
-        TextField("输入\(kind.displayName)名称关键词", text: $model.query)
+        TextField(
+            L10n.t(
+                "输入{kind}名称关键词",
+                settings.language,
+                ["kind": L10n.t(kind.displayName, settings.language)]
+            ),
+            text: $model.query
+        )
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .textFieldStyle(.roundedBorder)
@@ -329,7 +337,7 @@ struct ScrapeView: View {
                 Toggle("应用图片（下载后转为 base64 写入）", isOn: $model.includeImage)
                     .font(.footnote)
 
-                Text("将写入 \(model.previewRows.count) 个字段")
+                Text(L10n.t("将写入 {count} 个字段", settings.language, ["count": model.previewRows.count]))
                     .font(.subheadline.weight(.semibold))
 
                 ForEach(Array(model.previewRows.enumerated()), id: \.offset) { _, row in

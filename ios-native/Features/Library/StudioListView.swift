@@ -5,6 +5,8 @@ struct StudioListView: View {
     @Bindable var model: EntityListModel<Studio>
     var onCreate: () -> Void = {}
 
+    @Environment(SettingsStore.self) private var settings
+
     var body: some View {
         GeometryReader { proxy in
             let columns = AdaptiveGrid.columns(
@@ -63,7 +65,7 @@ struct StudioListView: View {
                     Button {
                         Task { await model.toggleDirection() }
                     } label: {
-                        Text("方向：\(model.directionLabel)")
+                        Text(L10n.t("方向：{direction}", settings.language, ["direction": model.directionLabel]))
                     }
                 } label: {
                     Label(model.sortLabel, systemImage: "arrow.up.arrow.down")
@@ -87,7 +89,7 @@ struct StudioListView: View {
                 .font(.footnote)
                 .lineLimit(1)
                 .multilineTextAlignment(.center)
-            Text("\(studio.sceneCount) 个短片")
+            Text(L10n.t("{count} 个短片", settings.language, ["count": studio.sceneCount]))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

@@ -11904,6 +11904,230 @@
           }
         }
       }
+    },
+    "未选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未選択"
+          }
+        }
+      }
+    },
+    "本次将提交 {count} 个改动字段；未改动的字段不会发送。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submitting {count} changed fields; unchanged fields are not sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{count} 件の変更フィールドを送信します。変更していないフィールドは送信されません。"
+          }
+        }
+      }
+    },
+    "方向：{direction}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direction: {direction}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並び順：{direction}"
+          }
+        }
+      }
+    },
+    "扫描已提交（{count} 个文件夹），可在下方查看进度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan submitted ({count} folders). Check progress below"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンを送信しました（{count} フォルダ）。下で進捗を確認できます"
+          }
+        }
+      }
+    },
+    "已连接 · Stash {version}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · Stash {version}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続済み · Stash {version}"
+          }
+        }
+      }
+    },
+    "登录验证通过（{slot}）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login verified ({slot})"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン確認済み（{slot}）"
+          }
+        }
+      }
+    },
+    "{slot} 直连": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{slot} direct"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{slot} 直接接続"
+          }
+        }
+      }
+    },
+    "清除评分 · {count} 个短片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear rating · {count} scenes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評価をクリア · {count} 件"
+          }
+        }
+      }
+    },
+    "完成（{failed} 个失败）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done ({failed} failed)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了（{failed} 件失敗）"
+          }
+        }
+      }
+    },
+    "已中止（{finished} / {total}）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped ({finished} / {total})"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中止（{finished} / {total}）"
+          }
+        }
+      }
+    },
+    "{count} 设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{count} settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 {count} 件"
+          }
+        }
+      }
+    },
+    "刮削失败：{error}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scraping failed: {error}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクレイピングに失敗：{error}"
+          }
+        }
+      }
+    },
+    "评分：{rating}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rating: {rating}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評価：{rating}"
+          }
+        }
+      }
+    },
+    "没有匹配的文件夹": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching folders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致するフォルダがありません"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

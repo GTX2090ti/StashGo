@@ -91,7 +91,7 @@ final class EntityListModel<Item: Identifiable & Sendable> where Item.ID == Stri
         sortOptions.first { $0.key == sort }?.label ?? sort
     }
 
-    var directionLabel: String { direction == "DESC" ? "从新到旧" : "从旧到新" }
+    var directionLabel: String { L10n.t(direction == "DESC" ? "从新到旧" : "从旧到新") }
 
     // MARK: - 加载
 

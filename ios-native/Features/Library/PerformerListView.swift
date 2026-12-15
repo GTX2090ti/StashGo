@@ -5,6 +5,8 @@ struct PerformerListView: View {
     @Bindable var model: EntityListModel<Performer>
     var onCreate: () -> Void = {}
 
+    @Environment(SettingsStore.self) private var settings
+
     var body: some View {
         GeometryReader { proxy in
             let columns = AdaptiveGrid.columns(
@@ -63,7 +65,7 @@ struct PerformerListView: View {
                     Button {
                         Task { await model.toggleDirection() }
                     } label: {
-                        Text("方向：\(model.directionLabel)")
+                        Text(L10n.t("方向：{direction}", settings.language, ["direction": model.directionLabel]))
                     }
                 } label: {
                     Label(model.sortLabel, systemImage: "arrow.up.arrow.down")
@@ -93,7 +95,7 @@ struct PerformerListView: View {
                 Text(performer.name)
                     .font(.footnote.weight(.semibold))
                     .lineLimit(1)
-                Text("\(performer.sceneCount) 个场景")
+                Text(L10n.t("{count} 个场景", settings.language, ["count": performer.sceneCount]))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

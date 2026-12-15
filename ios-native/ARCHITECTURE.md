@@ -46,16 +46,17 @@ struct GraphQLOperation<Variables: Encodable & Sendable, Response: Decodable & S
 - **超时**：`URLSessionConfiguration.timeoutIntervalForRequest = 10s`、`...ForResource = 15s`，且**在 App 启动时从存储载入用户设置**，不放在内存默认值里（Flutter 版 1.2.14 的修复点）。
 - **请求日志**：`NetLog` 环形缓冲区（最近 500 条，与 Flutter 版上限一致），诊断页与网络日志页可看方法、耗时、状态、错误摘要，不记 API Key。
 
-## 3. 网络选路（NetHealth）
+## 3. 网络选路与自愈
 
-Flutter 版的行为，原生版照做：
+Flutter 版实际实现的行为，原生版逐条对齐（**没有「双侧测速 / 自动选路」**——
+Flutter 1.7.2 也没有，那是早先文档的臆测，已在此更正）：
 
-- 每个档案有 `lanUrl` 与 `wanUrl` 两个 slot，当前生效 slot 与最近一次切换原因可查。
-- 探测：对 `version` 接口发轻量请求，记录毫秒延迟；连续失败累计到阈值后自动重测两条路，20 秒冷却避免抖动。
-- 手动锁定地址时**不自动切换**，只在诊断页提示。
-- 选路状态与延迟写进诊断页，`lastLatencyMs` 之类的数字要真实，不做假数据。
+- 每个档案有 `lanURL` 与 `wanURL` 两个 slot；当前生效 slot、最近一次切换原因与延迟写进诊断页，数字来自真实请求。
+- **换槽重试**（`StashAPI.request`）：query 在链路层失败（`transport`）或 5xx 时换另一条地址重试一次，20 秒冷却避免来回横跳；mutation 永不重试。401 / GraphQL errors / 解码失败说明链路是通的，不换地址。
+- **连接自愈**（`NetHealth`）：只统计链路层失败，连续 **2** 次触发一次，冷却 **20 秒**，成功一次清零。触发时 `AppContainer` 丢弃并重建 `URLSession`（连接池里吊死的连接会让新请求卡在等连接且不触发超时），同时向 `NetLog` 记一条「查询链路失败…重建会话」。
+- 手动锁定地址时不自动切换，只在诊断页提示。
 
-实现：一个 `actor NetRouter`，内部 `slots: [AddrSlot: SlotState]`，`func endpoint() async throws -> URL` 根据当前 slot 返回；切换时通过 `AsyncStream` 通知 UI 更新徽标。
+实现：`actor StashAPI` 持槽位与换槽冷却；`actor NetHealth` 只做计数与节流（注入时钟便于单测）；`AppContainer.api(for:)` 把 `health` 与「重建会话」回调注入每个 `StashAPI`。
 
 ## 4. 存储
 
@@ -149,7 +150,7 @@ enum LibraryRoute: Hashable {
 
 ## 9. 本地化
 
-- 文案用中文原文作键，两份形态同源：`Resources/Localizable.xcstrings`（sourceLanguage `zh-Hans`，`en` / `ja` 全量，744 条）与 `Core/Support/L10n` 的运行期查表。页面里能走 `L10n.t` 的调用点已经接了；其余 `Text("中文")` 字面量由 catalog 在编译期生成 `Localizable.strings` 后解析。未收录的键一律回落中文，不会出现空文本。
+- 文案用中文原文作键，两份形态同源：`Resources/Localizable.xcstrings`（sourceLanguage `zh-Hans`，`en` / `ja` 全量，758 条）与 `Core/Support/L10n` 的运行期查表。页面与模型都走 `L10n.t`：视图传 `settings.language`，模型用 `L10n.current`（由 `SettingsStore` 注入）；插值文案用 `L10n.t(template, language, args)` 替换 `{key}`。未收录的键一律回落中文，不会出现空文本。
 - 启动性能可观测：`LaunchMetrics` 在装配时记起点，`RootView.onAppear` 记首帧、列表首次成功加载记首屏；`GraphQLTransport` 与图片解码各自打 signpost（subsystem `com.gtx2090ti.stashgo.native`，category `network` / `image` / `launch`），Instruments 里直接过滤。
 - 复数与日期用 `FormatStyle`，不要手写 `"N 岁"` 的拼接：`age.formatted(.number)` + 本地化模板。
 - 语言切换后根视图重建（`id(Locale)`），与 Flutter 版 `ValueKey('root-...')` 的做法等价。

@@ -9,6 +9,7 @@ struct EntityScenesView: View {
     var openScene: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: EntityScenesModel?
 
     var body: some View {
@@ -40,7 +41,7 @@ struct EntityScenesView: View {
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 6)
             } else {
-                SectionTitle("短片（\(model.total)）")
+                SectionTitle(L10n.t("短片（{total}）", settings.language, ["total": model.total]))
 
                 LazyVGrid(columns: AdaptiveGrid.columns(2), alignment: .leading, spacing: 12) {
                     ForEach(model.items) { scene in

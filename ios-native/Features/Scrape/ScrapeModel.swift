@@ -163,7 +163,7 @@ final class ScrapeModel {
                 errorMessage = "没有刮削到结果。可换一个源重试。"
             }
         } catch {
-            errorMessage = "刮削失败：\(friendly(error))"
+            errorMessage = L10n.t("刮削失败：{error}", ["error": friendly(error)])
         }
     }
 
@@ -211,7 +211,7 @@ final class ScrapeModel {
                 errorMessage = "没有刮削到结果。可点底部「换削刮器」换一个源重试。"
             }
         } catch {
-            errorMessage = "刮削失败：\(friendly(error))"
+            errorMessage = L10n.t("刮削失败：{error}", ["error": friendly(error)])
         }
     }
 
@@ -415,12 +415,12 @@ final class ScrapeModel {
             }
 
             applyMessage = nameSkipped
-                ? "已写入 \(count) 个字段（名字与库中已有演员冲突，未写入）"
-                : "已写入 \(count) 个字段"
+                ? L10n.t("已写入 {count} 个字段（名字与库中已有演员冲突，未写入）", ["count": count])
+                : L10n.t("已写入 {count} 个字段", ["count": count])
             return true
         } catch {
             applyFailed = true
-            applyMessage = "写回失败：\(friendly(error))"
+            applyMessage = L10n.t("写回失败：{error}", ["error": friendly(error)])
             return false
         }
     }
@@ -445,7 +445,10 @@ final class ScrapeModel {
         if let regex = try? NSRegularExpression(pattern: #"scraper (\S+): failed to load URL"#),
            let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
            let range = Range(match.range(at: 1), in: text) {
-            return "刮削器 \(text[range]) 抓取站点失败（站点不可访问或页面变化），可换刮削器"
+            return L10n.t(
+                "刮削器 {name} 抓取站点失败（站点不可访问或页面变化），可换削刮器",
+                ["name": String(text[range])]
+            )
         }
         return text
     }

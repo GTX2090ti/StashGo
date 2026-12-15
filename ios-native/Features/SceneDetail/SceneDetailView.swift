@@ -8,6 +8,7 @@ struct SceneDetailView: View {
     var onChanged: () -> Void = {}
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: SceneDetailModel?
     @State private var showResetConfirm = false
     @State private var showScrape = false
@@ -156,7 +157,11 @@ struct SceneDetailView: View {
                     }
 
                     if !scene.performers.isEmpty {
-                        SectionTitle("演员（\(scene.performers.count)）")
+                        SectionTitle(L10n.t(
+                            "演员（{count}）",
+                            settings.language,
+                            ["count": scene.performers.count]
+                        ))
                         FlowLayout(spacing: 8) {
                             ForEach(scene.performers) { performer in
                                 let age = performer.ageAt(sceneDate: scene.date)
@@ -188,7 +193,11 @@ struct SceneDetailView: View {
                     }
 
                     if !scene.tags.isEmpty {
-                        SectionTitle("标签（\(scene.tags.count)）")
+                        SectionTitle(L10n.t(
+                            "标签（{count}）",
+                            settings.language,
+                            ["count": scene.tags.count]
+                        ))
                         FlowLayout(spacing: 8) {
                             ForEach(scene.tags) { tag in
                                 TapChip(label: tag.name) {}
@@ -310,10 +319,17 @@ struct SceneDetailView: View {
     }
 
     private func metaText(for file: SceneFile) -> String {
+        let language = settings.language
         var parts: [String] = []
-        if file.size > 0 { parts.append("大小 \(Formatters.fileSize(file.size))") }
-        if file.duration > 0 { parts.append("时长 \(Formatters.duration(file.duration))") }
-        if !file.modTime.isEmpty { parts.append("修改 \(Formatters.time(file.modTime))") }
+        if file.size > 0 {
+            parts.append(L10n.t("大小 {size}", language, ["size": Formatters.fileSize(file.size)]))
+        }
+        if file.duration > 0 {
+            parts.append(L10n.t("时长 {duration}", language, ["duration": Formatters.duration(file.duration)]))
+        }
+        if !file.modTime.isEmpty {
+            parts.append(L10n.t("修改 {time}", language, ["time": Formatters.time(file.modTime)]))
+        }
         return parts.joined(separator: " · ")
     }
 }

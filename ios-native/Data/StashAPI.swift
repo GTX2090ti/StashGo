@@ -20,6 +20,10 @@ actor StashAPI {
     private let log: NetLog
     private let apiKey: String
     private let endpoints: [AddrSlot: URL]
+    /// 链路层失败计数（阈值 2 / 冷却 20 秒）；换槽重试之外的全局自愈由它触发。
+    private let health: NetHealth?
+    /// 连续链路失败触发时回调一次（AppContainer 用它重建 URLSession）。
+    private let onRepeatedFailure: (@Sendable (String) async -> Void)?
 
     private var activeSlot: AddrSlot
     private var latencyMs: [AddrSlot: Int] = [:]
@@ -39,12 +43,16 @@ actor StashAPI {
         apiKey: String,
         transport: GraphQLTransport = GraphQLTransport(),
         log: NetLog,
-        preferredSlot: AddrSlot? = nil
+        preferredSlot: AddrSlot? = nil,
+        health: NetHealth? = nil,
+        onRepeatedFailure: (@Sendable (String) async -> Void)? = nil
     ) {
         self.transport = transport
         self.log = log
         self.apiKey = apiKey
         self.endpoints = profile.endpoints
+        self.health = health
+        self.onRepeatedFailure = onRepeatedFailure
         if let preferredSlot, profile.endpoints[preferredSlot] != nil {
             self.activeSlot = preferredSlot
         } else {
@@ -182,6 +190,7 @@ actor StashAPI {
                 let elapsed = Int(Date().timeIntervalSince(started) * 1000)
                 latencyMs[activeSlot] = elapsed
                 consecutiveFailures = 0
+                await health?.noteSuccess()
                 await log.append(
                     level: .info,
                     method: "POST",
@@ -194,17 +203,27 @@ actor StashAPI {
             } catch {
                 let elapsed = Int(Date().timeIntervalSince(started) * 1000)
                 consecutiveFailures += 1
+                let stashError = error as? StashError
+                let message = stashError?.errorDescription ?? error.localizedDescription
                 await log.append(
                     level: .error,
                     method: "POST",
                     url: endpoint.absoluteString,
                     status: nil,
                     milliseconds: elapsed,
-                    message: (error as? StashError)?.errorDescription ?? error.localizedDescription
+                    message: message
                 )
 
+                // 只有链路层失败才计入健康度：401 / GraphQL errors / 解码失败
+                // 说明链路是通的，重建会话没用。
+                if let stashError, case .transport = stashError {
+                    let fired = await health?.noteFailure() ?? false
+                    if fired, let onRepeatedFailure {
+                        await onRepeatedFailure(message)
+                    }
+                }
+
                 // 变更绝不重试；换地址只对链路层失败有意义。
-                let stashError = error as? StashError
                 guard !isMutation,
                       stashError?.allowsAlternativeAddress ?? true,
                       !attemptedFallback,

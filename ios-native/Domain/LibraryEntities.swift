@@ -206,7 +206,7 @@ struct Performer: Identifiable, Decodable, Sendable, Equatable, Hashable {
         let isDead = PartialDate.parse(deathDate) != nil
         let text = PartialDate.ageText(birth: birthdate, reference: isDead ? deathDate : "")
         if text.isEmpty { return "" }
-        return isDead ? "\(text)（去世时）" : text
+        return isDead ? L10n.t("{t}（去世时）", ["t": text]) : text
     }
 
     /// 拍摄时年龄：按短片拍摄日期推算；短片没填日期就退到去世日期，都没有则按当前日期。
@@ -322,6 +322,6 @@ enum PartialDate {
         if let r, let rm = r.month, let rd = r.day, let bm = b.month, let bd = b.day {
             if rm < bm || (rm == bm && rd < bd) { age -= 1 }
         }
-        return age < 0 ? "" : "\(age) 岁"
+        return age < 0 ? "" : L10n.t("{age} 岁", ["age": age])
     }
 }

@@ -8,6 +8,7 @@ struct GroupDetailView: View {
     var openTag: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: LibraryDetailModel<Group>?
     @State private var didAppear = false
 
@@ -101,7 +102,7 @@ struct GroupDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
                 if group.rating100 > 0 {
-                    Text("评分：\(Formatters.rating(group.rating100))")
+                    Text(L10n.t("评分：{rating}", settings.language, ["rating": Formatters.rating(group.rating100)]))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -125,7 +126,7 @@ struct GroupDetailView: View {
                 }
 
                 if !group.tags.isEmpty {
-                    SectionTitle("标签（\(group.tags.count)）")
+                    SectionTitle(L10n.t("标签（{count}）", settings.language, ["count": group.tags.count]))
                     FlowLayout(spacing: 8) {
                         ForEach(group.tags) { tag in
                             TapChip(label: tag.name) { openTag(tag.id) }

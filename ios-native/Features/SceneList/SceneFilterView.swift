@@ -193,7 +193,9 @@ struct SceneFilterView: View {
                 Text(title)
                     .foregroundStyle(.primary)
                 Spacer()
-                Text(count > 0 ? "已选 \(count) 项" : "未选")
+                Text(count > 0
+                     ? L10n.t("已选 {count} 项", language, ["count": count])
+                     : L10n.t("未选", language))
                     .font(.footnote)
                     .foregroundStyle(count > 0 ? Color.accentColor : Color.secondary)
                 Image(systemName: "chevron.right")
@@ -218,7 +220,11 @@ struct SceneFilterView: View {
         do {
             options = try await session.filterOptions.load(session.api)
         } catch {
-            errorMessage = "加载筛选选项失败：\(SceneListModel.message(for: error))"
+            errorMessage = L10n.t(
+                "加载筛选选项失败：{error}",
+                language,
+                ["error": SceneListModel.message(for: error)]
+            )
         }
     }
 

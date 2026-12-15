@@ -83,7 +83,7 @@ final class SceneEditModel {
                 groupsLoaded: groupsLoaded
             )
         } catch {
-            errorMessage = "加载失败：\(SceneListModel.message(for: error))"
+            errorMessage = L10n.t("加载失败：{error}", ["error": SceneListModel.message(for: error)])
         }
     }
 
@@ -103,7 +103,7 @@ final class SceneEditModel {
             await search.invalidate()
             return true
         } catch {
-            errorMessage = "保存失败：\(SceneListModel.message(for: error))"
+            errorMessage = L10n.t("保存失败：{error}", ["error": SceneListModel.message(for: error)])
             return false
         }
     }
@@ -118,7 +118,7 @@ final class SceneEditModel {
             let existing = await api.findStudiosByName(trimmed)
             if let found = existing.first {
                 selectStudio(id: found.id, name: found.name)
-                showToast("工作室已存在，已选中：\(found.name)")
+                showToast(L10n.t("工作室已存在，已选中：{name}", ["name": found.name]))
                 return
             }
             let id = try await api.createStudio(name: trimmed)
@@ -126,7 +126,7 @@ final class SceneEditModel {
             await filterOptions.invalidate()
             await search.invalidate()
         } catch {
-            showToast("创建失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("创建失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 
@@ -138,7 +138,7 @@ final class SceneEditModel {
             let existing = await api.findTagsByName(trimmed)
             if let found = existing.first {
                 selectTag(id: found.id, name: found.name)
-                showToast("标签已存在，已选中：\(found.name)")
+                showToast(L10n.t("标签已存在，已选中：{name}", ["name": found.name]))
                 return
             }
             let id = try await api.createTag(name: trimmed)
@@ -146,7 +146,7 @@ final class SceneEditModel {
             await filterOptions.invalidate()
             await search.invalidate()
         } catch {
-            showToast("创建失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("创建失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 
@@ -163,7 +163,7 @@ final class SceneEditModel {
             draft?.groupIDs.insert(created.id)
             await search.invalidate()
         } catch {
-            showToast("创建失败：\(SceneListModel.message(for: error))", isError: true)
+            showToast(L10n.t("创建失败：{error}", ["error": SceneListModel.message(for: error)]), isError: true)
         }
     }
 

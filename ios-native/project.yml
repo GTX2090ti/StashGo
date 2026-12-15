@@ -27,7 +27,7 @@ targets:
       - path: Domain
       - path: Data
       - path: Features
-      # String Catalog（739 条，zh-Hans 原文 + en / ja），Xcode 自动编译成 .strings。
+      # String Catalog（758 条，zh-Hans 原文 + en / ja），Xcode 自动编译成 .strings。
       - path: Resources
     settings:
       base:

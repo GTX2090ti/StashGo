@@ -14,6 +14,7 @@ struct SceneListView: View {
     let mode: SceneListModel.Mode
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: SceneListModel?
     @State private var path: [SceneRoute] = []
     @State private var topSceneID: String?
@@ -217,7 +218,9 @@ struct SceneListView: View {
             Divider()
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Text(model.selected.isEmpty ? "请先勾选短片" : "已选 \(model.selected.count)")
+                    Text(model.selected.isEmpty
+                         ? L10n.t("请先勾选短片", settings.language)
+                         : L10n.t("已选 {count}", settings.language, ["count": model.selected.count]))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.trailing, 4)

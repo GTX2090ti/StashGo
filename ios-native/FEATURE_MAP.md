@@ -10,22 +10,22 @@
 |---|---|---|
 | 代码 | 21,059 行 Dart（api 2,632 / pages 13,659 / models 912 / widgets 1,395 / settings 565 / l10n 1,549） | 预计 16～22k 行 Swift（估算，按 M1–M7 交付后复尺） |
 | 页面 | 39 个 `pages/*.dart` + 5 个 `widgets/*.dart` | `Features/` 下同数量模块 |
-| GraphQL | 40 个操作（23 查询 + 17 变更） | `Data/StashAPI` 40 个方法一一对应 |
+| GraphQL | 40 个操作（23 查询 + 17 变更） | 同 40 个操作一一对应，另有 2 个包查询辅助（`InstalledPkgs` / `AvailablePkgs`） |
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
-| 文案 | 695 条 × 3 语言 | 744 条（695 迁移 + 49 原生）；`.xcstrings` + `L10n` 双形态 |
+| 文案 | 695 条 × 3 语言 | 758 条（695 迁移 + 63 原生）；`.xcstrings` + `L10n` 双形态 |
 
-## 本轮（M7）进度
+## 本轮（M8）进度
 
 **状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
 
 | 类别 | 已实现（未编译） | 仍为未开始 |
 |---|---|---|
-| 查询 / 变更 | M2–M5 的 23 个查询与 17 个变更 + 任务类操作全部落地 | 批量识别（`metadataIdentify`） |
-| 页面 | 登录、短片列表（含生成封面）、筛选面板、短片详情 / 编辑、资料库四子页与表单、演员合并、刮削三模式、短片合并、去重、Stash 任务、插件、削刮器包、设置、锁屏、诊断、网络日志 | 收藏（演员 / 工作室子页）、批量识别、统计、Releases |
-| 文案 | **744 条**（Flutter 695 条全量 + 原生 49 条）同时以 `L10n` 查表与 `Resources/Localizable.xcstrings` 两种形态存在；设置 / 锁屏 / 日志 / 诊断 / 标签页 / 共享组件已接 `L10n.t` | 其余页面的插值文案调用点迁移 |
-| 无障碍 | 卡片 / 折叠区块 / 信息行 / 日志行 / 任务行合并朗读；装饰图标隐藏；多选状态用 selected 特征；打码图有标签 + 双击动作；Toast 主动播报 | 全量 VoiceOver 走查、转子与自定义动作 |
+| 查询 / 变更 | M2–M5 的 23 个查询与 17 个变更 + 任务类操作，以及批量识别（`metadataIdentify`）与 `stats` 查询 | — |
+| 页面 | 登录、短片列表（含生成封面）、筛选面板、短片详情 / 编辑、资料库四子页与表单、演员合并、刮削三模式、短片合并、去重、批量识别、统计、Stash 任务、插件、削刮器包、设置、锁屏、诊断、网络日志 | 收藏（演员 / 工作室子页）、Releases |
+| 文案 | **758 条**（Flutter 695 条全量 + 原生 63 条）同时以 `L10n` 查表与 `Resources/Localizable.xcstrings` 两种形态存在；页面与模型的插值文案已改走 `L10n.t(template, language, args)`（Core/Data 的兜底错误串除外） | — |
+| 无障碍 | 卡片 / 折叠区块 / 信息行 / 日志行 / 任务行 / 统计卡片合并朗读；装饰图标隐藏；多选状态用 selected 特征；打码图有标签 + 双击动作；Toast 主动播报 | 全量 VoiceOver 走查、转子与自定义动作 |
 | 性能 | **冷启动拆「首帧 / 首屏」两段打点**，诊断页展示；`network` / `image` / `launch` 三个 signpost 供 Instruments 过滤；已有降采样、LRU、预取、单飞缓存 | 真机 Instruments 剖面与告警阈值 |
-| 基础设施 | 错误映射、换槽条件收敛、合并搜索 + 并集 count、筛选选项缓存、批量任务中心、鉴权图片、introspection 裁剪、任务能力探测、包字段裁剪与依赖补齐、安全模式打码、快照遮挡 + 生物锁 | NetRouter 双侧测速与自动选路 |
+| 基础设施 | 错误映射、换槽条件收敛、合并搜索 + 并集 count、筛选选项缓存、批量任务中心、鉴权图片、introspection 裁剪、任务能力探测、包字段裁剪与依赖补齐、安全模式打码、快照遮挡 + 生物锁、**链路失败自愈（阈值 2 / 冷却 20s → 重建会话）** | —（Flutter 没有双侧测速 / 自动选路，不造） |
 
 > 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，M2 提前落地；M3 把 `CreateStudio` / `GroupCreate` 扩展为带 `extra` 字段，供资料库新建表单使用。
 >
@@ -38,12 +38,14 @@
 > M6 的隐私能力全部用系统框架：打码在 `RemoteImage` 渲染层，快照遮挡走 `scenePhase`，生物锁走 `LocalAuthentication`（允许回退系统密码），零第三方依赖。
 >
 > M7 的文案以 Flutter 表为唯一来源生成，不再手写：`L10n` 与 `.xcstrings` 由同一份数据产出，`L10n.stringCount` 与测试盯住条目数。
+>
+> M8 收官四块：**批量识别页**（来源顺序、文件夹多选、选项按 introspection 裁剪，15s 超时）、**统计页**（13 张卡片、`group_count ?? movie_count`、体积与时长格式化）、**链路自愈**（`NetHealth` 阈值 2 / 冷却 20s，触发后重建 `URLSession` 并记日志），以及剩余页面的**插值文案**全部改走 `L10n.t`。模型侧新增 `L10n.current`（由 `SettingsStore` 写入）覆盖拿不到 Environment 的 toast / 错误文案。
 
 ## 一、GraphQL 操作 → StashAPI
 
 原生版方法名保持与操作名同构，便于对照 Flutter 的 `stash_api.dart`。
 
-### 查询（23）
+### 查询（24）
 
 | 操作 | 原生方法 | 用途 | 优先级 |
 |---|---|---|---|
@@ -70,8 +72,9 @@
 | `ListScrapers` | `scrapers(kind:)` + `stashBoxes()` | 已装刮削器 + Stash-box 列表 | P1 |
 | `InstalledPkgs` | `installedPackages()` | 刮削器包：已装 | P2 |
 | `AvailablePkgs` | `availablePackages(source:)` | 刮削器包：索引可装 | P2 |
+| `Stats` | `stats()` | 媒体库统计（M8） | P1 |
 
-### 变更（17）
+### 变更（18）
 
 | 操作 | 原生方法 | 用途 | 优先级 |
 |---|---|---|---|
@@ -92,10 +95,11 @@
 | `GroupCreate` | `createGroup(name:extra:)` | 新建集合 | P1 |
 | `GroupUpdate` | `updateGroup(id:fields:)` | 集合编辑（增删短片） | P1 |
 | `InstallPkgs` | `installPackages(_:)` | 安装刮削器包（异步任务，轮询 job） | P2 |
+| `Identify` / `MetadataIdentify` | `identifyScenes(sources:options:sceneIDs:paths:)` | 批量识别（M8，15s 超时） | P1 |
 
-> **规格修正（M5）**：旧文档写「另有 8 个非 GraphQL 的 REST 辅助」。实际情况是 **10 个** GraphQL 操作，Stash 没有对应的 REST 接口：`version`（query）、`metadataScan` / `generate` / `clean` / `autoTag` / `installPackages` / `reloadScrapers`（mutation）、`jobQueue` / `plugins` / `configuration`（query）。原生版一律走 `StashAPI.request` 的 GraphQL POST，只有任务结果是按 job id 轮询 `jobQueue`。`identifyScenes` 尚未实现（等批量识别页）。
+> **规格修正（M5）**：旧文档写「另有 8 个非 GraphQL 的 REST 辅助」。实际情况是 **10 个** GraphQL 操作，Stash 没有对应的 REST 接口：`version`（query）、`metadataScan` / `generate` / `clean` / `autoTag` / `installPackages` / `reloadScrapers`（mutation）、`jobQueue` / `plugins` / `configuration`（query）。原生版一律走 `StashAPI.request` 的 GraphQL POST，只有任务结果是按 job id 轮询 `jobQueue`。`identifyScenes` 已在 M8 落地（`Data/StashAPI+Identify.swift`），并按 introspection 裁剪 mutation 名、来源包装、options 与 `paths`。
 >
-> 落地位置：`Data/StashAPI+Tasks.swift`（扫描 / 生成 / 清理 / 打标签 / 任务队列 / 媒体库路径）、`Data/StashAPI+Packages.swift`（插件 / 包源 / 已装 / 可装 / 安装 / 重载）。
+> 落地位置：`Data/StashAPI+Tasks.swift`（扫描 / 生成 / 清理 / 打标签 / 任务队列 / 媒体库路径）、`Data/StashAPI+Packages.swift`（插件 / 包源 / 已装 / 可装 / 安装 / 重载）、`Data/StashAPI+Identify.swift`（批量识别）、`Data/StashAPI+Stats.swift`（统计）。
 
 ## 二、模型 → Swift 类型
 
@@ -152,10 +156,10 @@
 | `group_detail_page.dart` | `Features/Library/GroupDetailView` | 集合详情 | P1 |
 | `group_create_page.dart` | `Features/Library/GroupEditView` + `Domain/GroupDraft` | 新建集合（全字段） | P1 |
 | `scrape_page.dart` | `Features/Scrape` | 三模式刮削、预览、写回 | P1 |
-| `identify_page.dart` | `Features/Identify` | 批量识别（源 + 文件夹多选） | P1 |
+| `identify_page.dart` | `Features/Identify` | 批量识别（源 + 文件夹多选） | P1（M8 已实现） |
 | `merge_page.dart` | `Features/SceneDetail/SceneMergeView` | 搜索并合并短片 | P1 |
 | `duplicate_page.dart` | `Features/Duplicates` | 去重列表 + 多选合并 | P1 |
-| `stats_page.dart` | `Features/Stats` | 媒体库汇总指标 | P1 |
+| `stats_page.dart` | `Features/Stats` | 媒体库汇总指标 | P1（M8 已实现） |
 | `stash_tasks_page.dart` | `Features/Tasks` | 扫描 / 生成 / 清理任务进度 | P2 |
 | `plugins_page.dart` | `Features/Plugins` | 插件列表、启停、任务数 | P2 |
 | `scraper_packages_page.dart` | `Features/ScraperPackages` | 包列表 / 搜索安装 / 进度 | P2 |
@@ -170,7 +174,7 @@
 |---|---|---|---|
 | `api/stash_api.dart`（2,632 行含 4 文件） | `Data/StashAPI` + `Core/GraphQL` | 请求构造、字段裁剪、错误映射 | P0 |
 | `api/filter_options_cache.dart` | `Data/FilterOptionsCache` | 筛选选项单次拉取 + 缓存 | P0 |
-| `api/net_health.dart` | `Core/Network/NetRouter` | 内网 / 外网选路、延迟探测、20s 冷却 | P0 |
+| `api/net_health.dart` | `Core/Network/NetHealth` + `StashAPI` | 链路层失败阈值 2 / 冷却 20s → 重建 `URLSession`；换槽重试在 `StashAPI.request` | P0（M8 已实现） |
 | `api/net_log.dart` | `Core/Network/NetLog` + `Features/NetLog` | 环形日志（500 条，脱敏）+ 页面导出 / 清空 | P2 |
 | `settings/app_settings.dart` | `Core/Storage/SettingsStore` | 档案、外观、**语言**、安全模式、生物锁、会话解锁标记、槽位 | P0 |
 | `settings/secure_store.dart` | `Core/Storage/Keychain` | API Key 存储 + 降级标记 | P0 |
@@ -179,7 +183,7 @@
 | `widgets/batch_task_button.dart` | 工具栏任务按钮 | 进度 / 取消 / 清理 | P0 |
 | `widgets/server_switcher.dart` / `slot_badge.dart` | 工具栏档案切换 + 槽位徽标 | 显示当前内 / 外网与延迟 | P0 |
 | `widgets/zh_toolbar.dart` | — | **不迁移**：当初为鸿蒙系统粘贴菜单失效而自绘，iOS 用系统文本选择菜单 | — |
-| `l10n/*.dart`（695 条 × 3） | `Resources/Localizable.xcstrings` + `Core/Support/L10n`（744 条，同一份数据） | 695 条全量导入 + 49 条原生；未收录回落中文；插值文案的调用点迁移仍待做 | P0 起 |
+| `l10n/*.dart`（695 条 × 3） | `Resources/Localizable.xcstrings` + `Core/Support/L10n`（758 条，同一份数据） | 695 条全量导入 + 63 条原生；未收录回落中文；插值文案已全部改走 `L10n.t` | P0 起 |
 
 ## 五、明确的取舍
 

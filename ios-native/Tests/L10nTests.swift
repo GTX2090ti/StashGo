@@ -43,6 +43,23 @@ struct L10nTests {
         }
     }
 
+    @Test("插值文案：按语言替换 {key}，支持多个参数")
+    func interpolationReplacesAllArguments() {
+        #expect(L10n.t("已选 {count} 个", .zh, ["count": 3]) == "已选 3 个")
+        #expect(L10n.t("已选 {count} 个", .en, ["count": 3]) == "3 selected")
+        #expect(L10n.t("已选 {count} 个", .ja, ["count": 3]) == "3 件選択中")
+        #expect(L10n.t("重复组 {index}（{count} 个短片）", .en, ["index": 2, "count": 5])
+            == "Duplicate group 2 (5 scenes)")
+        #expect(L10n.t("{h} 小时 {m} 分", .en, ["h": 1, "m": 30]) == "1h 30m")
+    }
+
+    @Test("插值文案：缺参保留占位符，未收录模板按中文原样替换")
+    func interpolationKeepsMissingPlaceholder() {
+        #expect(L10n.t("已选 {count} 个", .en, [:]) == "{count} selected")
+        #expect(L10n.t("未收录 {value}", .en, ["value": "x"]) == "未收录 x")
+        #expect(L10n.t("已选 {count} 个", .zh) == "已选 {count} 个")
+    }
+
     @Test("语言名：三种语言用自己的写法，system 跟随界面语言")
     func languageNames() {
         #expect(L10n.languageName(.zh, preference: .en) == "简体中文")

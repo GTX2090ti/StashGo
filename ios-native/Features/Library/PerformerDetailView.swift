@@ -11,6 +11,7 @@ struct PerformerDetailView: View {
     var openTag: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var model: LibraryDetailModel<Performer>?
@@ -118,7 +119,11 @@ struct PerformerDetailView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("确定删除「\(model.item?.name ?? "此演员")」吗？\n该演员不会从已有短片中移除，但演员档案会被永久删除。")
+            Text(L10n.t(
+                "确定删除「{name}」吗？\n该演员不会从已有短片中移除，但演员档案会被永久删除。",
+                settings.language,
+                ["name": model.item?.name ?? L10n.t("此演员", settings.language)]
+            ))
         }
         .sheet(isPresented: $showScrape) {
             if let performer = model.item {
@@ -167,7 +172,9 @@ struct PerformerDetailView: View {
                     if !p.aliasList.isEmpty {
                         InfoRow("别名", _showAllAliases ? p.aliasList.joined(separator: "、") : aliasPreview(p.aliasList))
                         if p.aliasList.count > 5 {
-                            Button(_showAllAliases ? "收起" : "查看更多 \(p.aliasList.count - 5) 个") {
+                            Button(_showAllAliases
+                                   ? L10n.t("收起", settings.language)
+                                   : L10n.t("查看更多 {count} 个", settings.language, ["count": p.aliasList.count - 5])) {
                                 _showAllAliases.toggle()
                             }
                             .font(.caption)
@@ -221,7 +228,7 @@ struct PerformerDetailView: View {
                 }
 
                 if !p.urls.isEmpty {
-                    FoldSection("链接", summary: "\(p.urls.count) 个") {
+                    FoldSection("链接", summary: L10n.t("{count} 个", settings.language, ["count": p.urls.count])) {
                         ForEach(p.urls, id: \.self) { url in
                             Text(url)
                                 .font(.caption)
@@ -232,7 +239,7 @@ struct PerformerDetailView: View {
                 }
 
                 if !p.tags.isEmpty {
-                    FoldSection("标签", summary: "\(p.tags.count) 个") {
+                    FoldSection("标签", summary: L10n.t("{count} 个", settings.language, ["count": p.tags.count])) {
                         FlowLayout(spacing: 8) {
                             ForEach(p.tags) { tag in
                                 TapChip(label: tag.name) { openTag(tag.id) }
@@ -296,11 +303,12 @@ struct PerformerDetailView: View {
     private func aliasPreview(_ aliases: [String]) -> String {
         let show = 5
         guard aliases.count > show else { return aliases.joined(separator: "、") }
-        return aliases.prefix(show).joined(separator: "、") + " 等 \(aliases.count) 个"
+        return aliases.prefix(show).joined(separator: "、")
+            + " " + L10n.t("等 {count} 个", settings.language, ["count": aliases.count])
     }
 
     private func countSummary(_ values: [Bool]) -> String {
         let count = values.filter { $0 }.count
-        return count == 0 ? "空" : "\(count) 项"
+        return count == 0 ? L10n.t("空", settings.language) : L10n.t("{count} 项", settings.language, ["count": count])
     }
 }

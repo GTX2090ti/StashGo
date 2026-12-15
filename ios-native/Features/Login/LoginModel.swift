@@ -57,7 +57,7 @@ final class LoginModel {
                 apiKey: key
             )
             container.settings.noteSwitch(
-                reason: "登录验证通过（\(result.slot.label)）",
+                reason: L10n.t("登录验证通过（{slot}）", ["slot": result.slot.label]),
                 latencyMs: result.latencyMs
             )
             latencyMs = result.latencyMs

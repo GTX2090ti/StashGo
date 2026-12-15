@@ -5,6 +5,8 @@ struct GroupListView: View {
     @Bindable var model: EntityListModel<Group>
     var onCreate: () -> Void = {}
 
+    @Environment(SettingsStore.self) private var settings
+
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
@@ -60,7 +62,7 @@ struct GroupListView: View {
                     Button {
                         Task { await model.toggleDirection() }
                     } label: {
-                        Text("方向：\(model.directionLabel)")
+                        Text(L10n.t("方向：{direction}", settings.language, ["direction": model.directionLabel]))
                     }
                 } label: {
                     Label(model.sortLabel, systemImage: "arrow.up.arrow.down")
@@ -104,7 +106,7 @@ struct GroupListView: View {
         var parts: [String] = []
         if !group.date.isEmpty { parts.append(group.date) }
         if let studio = group.studio, !studio.name.isEmpty { parts.append(studio.name) }
-        parts.append("\(group.sceneCount) 个短片")
+        parts.append(L10n.t("{count} 个短片", settings.language, ["count": group.sceneCount]))
         return parts.joined(separator: " · ")
     }
 }

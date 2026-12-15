@@ -130,8 +130,8 @@ final class TasksModel {
         var options = scan
         options.paths = scanPaths.sorted()
         let label = options.paths.isEmpty
-            ? "扫描已提交，可在下方任务列表查看进度"
-            : "扫描已提交（\(options.paths.count) 个文件夹），可在下方查看进度"
+            ? L10n.t("扫描已提交，可在下方任务列表查看进度")
+            : L10n.t("扫描已提交（{count} 个文件夹），可在下方查看进度", ["count": options.paths.count])
         await submit({ try await self.api.metadataScan(options) }, success: label)
     }
 
@@ -174,7 +174,7 @@ final class TasksModel {
             showToast(success)
             await refreshJobs()
         } catch {
-            showToast("提交失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("提交失败：{error}", ["error": Self.message(for: error)]), isError: true)
         }
     }
 

@@ -10,6 +10,7 @@ struct PerformerMergeView: View {
     var onChanged: () -> Void = {}
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var query = ""
@@ -39,7 +40,14 @@ struct PerformerMergeView: View {
                     row(performer)
                 }
             } footer: {
-                Text("选择要并入「\(targetName.isEmpty ? "当前演员" : targetName)」的源演员（可多选）。合并后相关短片、标签、别名等归并到目标演员，源演员条目删除。")
+                Text(
+                    L10n.t(
+                        "选择要并入「{name}」的源演员（可多选）。",
+                        settings.language,
+                        ["name": targetName.isEmpty ? L10n.t("当前演员", settings.language) : targetName]
+                    )
+                    + L10n.t("合并后相关短片、标签、别名等归并到目标演员，源演员条目删除。", settings.language)
+                )
                     .font(.footnote)
             }
         }
@@ -127,7 +135,7 @@ struct PerformerMergeView: View {
             let known = Set(result.items.map(\.id))
             selected = selected.filter { known.contains($0) }
         } catch {
-            errorMessage = "搜索失败：\(describeError(error))"
+            errorMessage = L10n.t("搜索失败：{error}", settings.language, ["error": describeError(error)])
         }
     }
 
@@ -144,7 +152,7 @@ struct PerformerMergeView: View {
             onChanged()
             dismiss()
         } catch {
-            errorMessage = "合并失败：\(describeError(error))"
+            errorMessage = L10n.t("合并失败：{error}", settings.language, ["error": describeError(error)])
         }
     }
 }

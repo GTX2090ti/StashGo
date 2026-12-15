@@ -23,6 +23,7 @@ struct DuplicatesView: View {
     }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: DuplicatesModel?
     @State private var pendingAction: PendingAction?
 
@@ -54,7 +55,7 @@ struct DuplicatesView: View {
                 configCard(model)
 
                 if !model.errorMessage.isEmpty {
-                    Text("搜索失败：\(model.errorMessage)")
+                    Text(L10n.t("搜索失败：{error}", settings.language, ["error": model.errorMessage]))
                         .font(.footnote)
                         .foregroundStyle(Color(red: 0.9, green: 0.33, blue: 0.24))
                 }
@@ -68,7 +69,7 @@ struct DuplicatesView: View {
                 }
 
                 if !model.groups.isEmpty {
-                    Text("发现 \(model.groups.count) 组疑似重复")
+                    Text(L10n.t("发现 {count} 组疑似重复", settings.language, ["count": model.groups.count]))
                         .font(.headline)
                         .padding(.top, 4)
                     ForEach(Array(model.groups.enumerated()), id: \.offset) { index, group in
@@ -112,8 +113,14 @@ struct DuplicatesView: View {
     private func mergeMessage(_ model: DuplicatesModel, groupIndex: Int) -> String {
         guard groupIndex < model.groups.count else { return "" }
         let count = max(0, model.groups[groupIndex].count - 1)
-        return "将 \(count) 个短片合并到「\(model.destinationTitle(groupIndex: groupIndex))」，"
-            + "合并后保留元数据（演员 / 标签 / 收藏），多余文件从库中移除。\n\n继续吗？"
+        return L10n.t(
+            "将 {count} 个短片合并到「{title}」，合并后保留元数据（演员/标签/收藏），多余文件从库中移除。\n\n继续吗？",
+            settings.language,
+            [
+                "count": count,
+                "title": model.destinationTitle(groupIndex: groupIndex)
+            ]
+        )
     }
 
     private func delete(_ model: DuplicatesModel, scene: Scene) async {
@@ -191,7 +198,11 @@ struct DuplicatesView: View {
                     .accessibilityHidden(true)
                     .font(.footnote)
                     .foregroundStyle(.tint)
-                Text("重复组 \(groupIndex + 1)（\(group.count) 个短片）")
+                Text(L10n.t(
+                    "重复组 {index}（{count} 个短片）",
+                    settings.language,
+                    ["index": groupIndex + 1, "count": group.count]
+                ))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 if group.count > 1 {

@@ -5,6 +5,7 @@ import SwiftUI
 /// 只读展示：启停要改服务端 config 并重启，与 Flutter 版一致不在移动端处理。
 struct PluginsView: View {
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: PluginsModel?
 
     var body: some View {
@@ -86,13 +87,13 @@ struct PluginsView: View {
             HStack(spacing: 6) {
                 chip(plugin.enabled ? "已启用" : "已停用", systemImage: "power")
                 if !plugin.taskNames.isEmpty {
-                    chip("\(plugin.taskNames.count) 任务", systemImage: "checklist")
+                    chip(L10n.t("{tasks} 任务", settings.language, ["tasks": plugin.taskNames.count]), systemImage: "checklist")
                 }
                 if !plugin.hookNames.isEmpty {
-                    chip("\(plugin.hookNames.count) 钩子", systemImage: "link")
+                    chip(L10n.t("{hooks} 钩子", settings.language, ["hooks": plugin.hookNames.count]), systemImage: "link")
                 }
                 if !plugin.settings.isEmpty {
-                    chip("\(plugin.settings.count) 设置", systemImage: "slider.horizontal.3")
+                    chip(L10n.t("{count} 设置", settings.language, ["count": plugin.settings.count]), systemImage: "slider.horizontal.3")
                 }
             }
         }

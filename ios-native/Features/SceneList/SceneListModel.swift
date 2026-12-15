@@ -68,7 +68,7 @@ final class SceneListModel {
     // MARK: - 派生
 
     var title: String {
-        let base = mode == .favorites ? "收藏" : "短片"
+        let base = L10n.t(mode == .favorites ? "收藏" : "短片")
         return total > 0 ? "\(base) (\(total))" : base
     }
 
@@ -83,12 +83,12 @@ final class SceneListModel {
 
     var filterSummary: String {
         let count = filter.activeCount
-        return count > 0 ? "筛选 (\(count))" : "筛选"
+        return count > 0 ? L10n.t("筛选 ({count})", ["count": count]) : L10n.t("筛选")
     }
 
     var sortLabel: String { SceneSortOption.label(for: sort) }
 
-    var directionLabel: String { direction == "DESC" ? "从新到旧" : "从旧到新" }
+    var directionLabel: String { L10n.t(direction == "DESC" ? "从新到旧" : "从旧到新") }
 
     // MARK: - 加载
 
@@ -293,7 +293,9 @@ final class SceneListModel {
         let ids = Array(selected)
         guard !ids.isEmpty else { return }
         enqueueBulk(
-            title: target ? "收藏 · \(ids.count) 个短片" : "取消收藏 · \(ids.count) 个短片",
+            title: target
+                ? L10n.t("收藏 · {count} 个短片", ["count": ids.count])
+                : L10n.t("取消收藏 · {count} 个短片", ["count": ids.count]),
             ids: ids,
             fields: SceneBatch.favorites(target)
         )
@@ -303,7 +305,9 @@ final class SceneListModel {
         let ids = Array(selected)
         guard !ids.isEmpty else { return }
         enqueueBulk(
-            title: value > 0 ? "设置评分 · \(ids.count) 个短片" : "清除评分 · \(ids.count) 个短片",
+            title: value > 0
+                ? L10n.t("设置评分 · {count} 个短片", ["count": ids.count])
+                : L10n.t("清除评分 · {count} 个短片", ["count": ids.count]),
             ids: ids,
             fields: SceneBatch.rating(value)
         )
@@ -314,8 +318,8 @@ final class SceneListModel {
         guard !ids.isEmpty, !tagIDs.isEmpty else { return }
         enqueueBulk(
             title: add
-                ? "添加标签 · \(ids.count) 个短片"
-                : "移除标签 · \(ids.count) 个短片",
+                ? L10n.t("添加标签 · {count} 个短片", ["count": ids.count])
+                : L10n.t("移除标签 · {count} 个短片", ["count": ids.count]),
             ids: ids,
             fields: SceneBatch.tags(tagIDs, add: add)
         )
@@ -329,7 +333,7 @@ final class SceneListModel {
             return
         }
         enqueueBulk(
-            title: "添加演员 · \(targets.count) 个短片",
+            title: L10n.t("添加演员 · {count} 个短片", ["count": targets.count]),
             ids: targets,
             fields: SceneBatch.performers(performerIDs)
         )
@@ -342,7 +346,7 @@ final class SceneListModel {
             return
         }
         enqueueBulk(
-            title: "设置工作室 · \(targets.count) 个短片",
+            title: L10n.t("设置工作室 · {count} 个短片", ["count": targets.count]),
             ids: targets,
             fields: SceneBatch.studio(studioID)
         )
@@ -352,7 +356,7 @@ final class SceneListModel {
         let ids = Array(selected)
         guard !ids.isEmpty, !groupIDs.isEmpty else { return }
         enqueueBulk(
-            title: "加入集合 · \(ids.count) 个短片",
+            title: L10n.t("加入集合 · {count} 个短片", ["count": ids.count]),
             ids: ids,
             fields: SceneBatch.groups(groupIDs)
         )
@@ -363,7 +367,10 @@ final class SceneListModel {
         let ids = Array(selected)
         guard !ids.isEmpty else { return }
         let api = api
-        batch.enqueue(title: "标记已看 · \(ids.count) 个短片", total: ids.count) { context in
+        batch.enqueue(
+            title: L10n.t("标记已看 · {count} 个短片", ["count": ids.count]),
+            total: ids.count
+        ) { context in
             await SceneBatch.markPlayed(api: api, ids: ids, context: context)
         }
         leaveBatchToBackground()
@@ -379,7 +386,7 @@ final class SceneListModel {
                 showToast("已提交生成封面任务，可到「Stash 任务」查看进度")
                 exitSelection()
             } catch {
-                showToast("生成封面失败：\(Self.message(for: error))", isError: true)
+                showToast(L10n.t("生成封面失败：{error}", ["error": Self.message(for: error)]), isError: true)
             }
         }
     }
@@ -389,7 +396,7 @@ final class SceneListModel {
         do {
             return try await filterOptions.load(api)
         } catch {
-            showToast("加载选项失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("加载筛选选项失败：{error}", ["error": Self.message(for: error)]), isError: true)
             return nil
         }
     }
@@ -398,7 +405,7 @@ final class SceneListModel {
         do {
             return try await api.findGroups().items
         } catch {
-            showToast("加载集合失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("加载集合失败：{error}", ["error": Self.message(for: error)]), isError: true)
             return []
         }
     }

@@ -6,6 +6,7 @@ import SwiftUI
 /// 是否支持来显示，提交后立刻刷新任务队列，之后每 5 秒自动刷新一次。
 struct TasksView: View {
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @State private var model: TasksModel?
     @State private var showPathPicker = false
 
@@ -85,8 +86,8 @@ struct TasksView: View {
                         Spacer()
                         Text(
                             model.scanPaths.isEmpty
-                                ? "全部文件夹"
-                                : "已选 \(model.scanPaths.count) 个文件夹"
+                                ? L10n.t("全部文件夹", settings.language)
+                                : L10n.t("已选 {count} 个文件夹", settings.language, ["count": model.scanPaths.count])
                         )
                         .foregroundStyle(.secondary)
                         Image(systemName: "chevron.right")
@@ -121,8 +122,8 @@ struct TasksView: View {
 
             submitButton(
                 model.scanPaths.isEmpty
-                    ? "开始扫描（全部文件夹）"
-                    : "开始扫描（\(model.scanPaths.count) 个文件夹）",
+                    ? L10n.t("开始扫描（全部文件夹）", settings.language)
+                    : L10n.t("开始扫描（{count} 个文件夹）", settings.language, ["count": model.scanPaths.count]),
                 systemImage: "doc.text.magnifyingglass",
                 isBusy: model.isSubmitting
             ) {
@@ -230,7 +231,7 @@ struct TasksView: View {
                     .foregroundStyle(.secondary)
             } else {
                 if !model.jobsError.isEmpty {
-                    Text("加载失败：\(model.jobsError)")
+                    Text(L10n.t("加载失败：{error}", settings.language, ["error": model.jobsError]))
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
@@ -326,6 +327,7 @@ private struct ScanPathPicker: View {
     let onApply: (Set<String>) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(SettingsStore.self) private var settings
     @State private var chosen: Set<String>
     @State private var query = ""
 
@@ -388,7 +390,7 @@ private struct ScanPathPicker: View {
                     .fontWeight(.semibold)
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    Text("已选 \(chosen.count) 个")
+                    Text(L10n.t("已选 {count} 个", settings.language, ["count": chosen.count]))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

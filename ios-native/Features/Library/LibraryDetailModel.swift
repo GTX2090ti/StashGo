@@ -65,9 +65,9 @@ final class LibraryDetailModel<Item: Sendable> {
         do {
             try await favoriteWriter(item, target)
             await load()
-            showToast(target ? "已收藏" : "已取消收藏")
+            showToast(target ? L10n.t("已收藏") : L10n.t("已取消收藏"))
         } catch {
-            showToast("操作失败：\(describeError(error))", isError: true)
+            showToast(L10n.t("操作失败：{error}", ["error": describeError(error)]), isError: true)
         }
     }
 
@@ -80,7 +80,7 @@ final class LibraryDetailModel<Item: Sendable> {
             try await deleter(item)
             return true
         } catch {
-            showToast("删除失败：\(describeError(error))", isError: true)
+            showToast(L10n.t("删除失败：{error}", ["error": describeError(error)]), isError: true)
             return false
         }
     }

@@ -9,6 +9,7 @@ struct SceneMergeView: View {
     var onMerged: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var model: SceneMergeModel?
@@ -54,7 +55,11 @@ struct SceneMergeView: View {
                 .padding(.top, 8)
 
                 if !model.selected.isEmpty {
-                    Text("已选 \(model.selected.count) 个源短片")
+                    Text(L10n.t(
+                        "已选 {count} 个源短片",
+                        settings.language,
+                        ["count": model.selected.count]
+                    ))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,8 +135,12 @@ struct SceneMergeView: View {
     private func footer(_ model: SceneMergeModel) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(
-                "选择要并入「\(targetTitle.isEmpty ? "当前短片" : targetTitle)」的短片（可多选）。"
-                + "合并后演员 / 标签 / 文件取并集，源短片条目删除（视频文件挂到本片），播放与 O 记录一并合并。"
+                L10n.t(
+                    "选择要并入「{name}」的短片（可多选）。",
+                    settings.language,
+                    ["name": targetTitle.isEmpty ? L10n.t("当前短片", settings.language) : targetTitle]
+                )
+                + L10n.t("合并后演员/标签/文件取并集，源短片条目删除（视频文件挂到本片），播放与 O 记录一并合并。", settings.language)
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -139,12 +148,14 @@ struct SceneMergeView: View {
             Button {
                 Task {
                     if await model.merge() {
-                        onMerged("合并完成，短片已从库中移除")
+                        onMerged(L10n.t("合并完成，短片已从库中移除", settings.language))
                         dismiss()
                     }
                 }
             } label: {
-                Text(model.isMerging ? "合并中…" : "合并（\(model.selected.count)）")
+                Text(model.isMerging
+                     ? L10n.t("合并中…", settings.language)
+                     : L10n.t("合并（{count}）", settings.language, ["count": model.selected.count]))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -191,7 +202,7 @@ final class SceneMergeModel {
         } catch {
             scenes = []
             selected = []
-            errorMessage = "搜索失败：\(Self.message(for: error))"
+            errorMessage = L10n.t("搜索失败：{error}", ["error": Self.message(for: error)])
         }
     }
 
@@ -211,7 +222,7 @@ final class SceneMergeModel {
             try await api.mergeScenes(sources: Array(selected), destination: targetID)
             return true
         } catch {
-            errorMessage = "合并失败：\(Self.message(for: error))"
+            errorMessage = L10n.t("合并失败：{error}", ["error": Self.message(for: error)])
             return false
         }
     }

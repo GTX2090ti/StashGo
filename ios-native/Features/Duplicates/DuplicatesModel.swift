@@ -86,7 +86,7 @@ final class DuplicatesModel {
             await search()
             return true
         } catch {
-            showToast("合并失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("合并失败：{error}", ["error": Self.message(for: error)]), isError: true)
             return false
         }
     }
@@ -103,7 +103,7 @@ final class DuplicatesModel {
             showToast("已删除")
             await search()
         } catch {
-            showToast("删除失败：\(Self.message(for: error))", isError: true)
+            showToast(L10n.t("删除失败：{error}", ["error": Self.message(for: error)]), isError: true)
         }
     }
 

@@ -47,6 +47,8 @@ final class SettingsStore {
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         loadProfiles()
         loadPreferences()
+        // 模型层（toast / 错误文案）不经过 SwiftUI Environment，靠这个静态值取语言。
+        L10n.current = language
     }
 
     // MARK: - 派生
@@ -123,6 +125,7 @@ final class SettingsStore {
 
     func setLanguage(_ value: AppLanguage) {
         language = value
+        L10n.current = value
         defaults.set(value.rawValue, forKey: Keys.language)
     }
 

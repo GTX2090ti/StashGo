@@ -9,6 +9,7 @@ struct StudioEditView: View {
     var onChanged: () -> Void = {}
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft = StudioDraft()
@@ -87,7 +88,7 @@ struct StudioEditView: View {
                     .autocorrectionDisabled()
             }
 
-            Section("标签（\(draft.tagIDs.count)）") {
+            Section(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count])) {
                 tagChips
                 Button("选择标签") { showTagPicker = true }
             }
@@ -123,7 +124,11 @@ struct StudioEditView: View {
 
             if !isNew {
                 Section {
-                    Text("本次将提交 \(draft.input(isNew: false).count) 个改动字段；未改动的字段不会发送。")
+                    Text(L10n.t(
+                        "本次将提交 {count} 个改动字段；未改动的字段不会发送。",
+                        settings.language,
+                        ["count": draft.input(isNew: false).count]
+                    ))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -222,7 +227,7 @@ struct StudioEditView: View {
                 loaded = studio
                 draft = StudioDraft(studio: studio)
             } catch {
-                errorMessage = "加载失败：\(describeError(error))"
+                errorMessage = L10n.t("加载失败：{error}", settings.language, ["error": describeError(error)])
                 return
             }
         }
@@ -265,7 +270,7 @@ struct StudioEditView: View {
             onChanged()
             dismiss()
         } catch {
-            errorMessage = "保存失败：\(describeError(error))"
+            errorMessage = L10n.t("保存失败：{error}", settings.language, ["error": describeError(error)])
         }
     }
 }

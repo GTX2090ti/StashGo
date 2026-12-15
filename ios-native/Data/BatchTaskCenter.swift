@@ -29,10 +29,14 @@ final class BatchTaskCenter {
         }
         var summary: String {
             switch status {
-            case .queued: return "排队中"
+            case .queued: return L10n.t("排队中")
             case .running: return "\(finished) / \(total)"
-            case .done: return failed > 0 ? "完成（\(failed) 个失败）" : "完成"
-            case .aborted: return "已中止（\(finished) / \(total)）"
+            case .done:
+                return failed > 0
+                    ? L10n.t("完成（{failed} 个失败）", ["failed": failed])
+                    : L10n.t("完成")
+            case .aborted:
+                return L10n.t("已中止（{finished} / {total}）", ["finished": finished, "total": total])
             }
         }
     }

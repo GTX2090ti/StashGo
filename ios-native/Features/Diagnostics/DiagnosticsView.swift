@@ -2,8 +2,8 @@ import SwiftUI
 
 /// 连接诊断：档案、生效地址、延迟、选路原因、Stash 版本、会话与存储。
 ///
-/// 与 Flutter 的 `diagnostics_page.dart` 同字段口径；两侧地址的独立测速属于
-/// NetRouter（尚未实现），这里只显示当前生效地址的实测往返延迟。
+/// 与 Flutter 的 `diagnostics_page.dart` 同字段口径；Flutter 没有「两侧独立测速」，
+/// 这里只显示当前生效地址的实测往返延迟。
 struct DiagnosticsView: View {
     @Environment(AppContainer.self) private var container
     @Environment(SettingsStore.self) private var settings
@@ -150,7 +150,7 @@ struct DiagnosticsView: View {
             version = fetched
             state = snapshot
             settings.noteSwitch(
-                reason: "\(snapshot.activeSlot.label) 直连",
+                reason: L10n.t("{slot} 直连", language, ["slot": snapshot.activeSlot.label]),
                 latencyMs: snapshot.latencyMs[snapshot.activeSlot] ?? -1
             )
         } catch {

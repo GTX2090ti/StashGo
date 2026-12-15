@@ -8,7 +8,7 @@ import Foundation
 /// 供后续改用 `String(localized:)` 与系统级本地化。
 enum L10n {
     /// 实际收录的文案条数（测试用来对齐 Flutter 的 695 条）。
-    static let stringCount = 744
+    static let stringCount = 758
 
     /// 偏好 → 实际生效的语言代码。`system` 时按设备语言，非中 / 日回落英文
     /// （与 Flutter 的 `effectiveCode` 一致）。
@@ -32,6 +32,37 @@ enum L10n {
         case "ja": return ja[source] ?? source
         default: return en[source] ?? source
         }
+    }
+
+    /// 带占位符的文案：先按语言查出模板，再把 `{key}` 换成实际值。
+    ///
+    /// 占位符命名沿用 Flutter 的 `tr('已选 {count} 个', {'count': n})`，
+    /// 参数缺失时保留 `{key}` 原文，便于在界面上直接发现漏传。
+    static func t(
+        _ source: String,
+        _ preference: AppLanguage,
+        _ args: [String: any CustomStringConvertible]
+    ) -> String {
+        var text = t(source, preference)
+        for (key, value) in args {
+            text = text.replacingOccurrences(of: "{\(key)}", with: value.description)
+        }
+        return text
+    }
+
+    /// 当前界面语言。视图从 Environment 拿 `settings.language`，模型（toast /
+    /// 错误文案）拿不到 Environment，统一读这里——与 Flutter 的
+    /// `L10n.preference` 静态字段同语义，由 `SettingsStore` 在载入与切换时写入。
+    ///
+    /// `nonisolated(unsafe)`：只有主线程写、读的是值类型快照，不存在撕裂。
+    nonisolated(unsafe) static var current: AppLanguage = .system
+
+    /// 模型侧最常用的入口：用当前语言翻译，可带占位符参数。
+    static func t(
+        _ source: String,
+        _ args: [String: any CustomStringConvertible] = [:]
+    ) -> String {
+        t(source, current, args)
     }
 
     /// 语言选择器里的名字：三种语言用自己的写法，`system` 跟随界面语言翻译。
@@ -802,6 +833,21 @@ enum L10n {
         "，跳过已含全部所选演员 {skipped} 个": ", skipped {skipped} already containing all selected performers",
         "，跳过已在集合中的短片 {skipped} 个": ", skipped {skipped} already in these collections",
         "，跳过已有工作室 {skipped} 个": ", skipped {skipped} with an existing studio",
+        // M8 插值调用点迁移补齐
+        "未选": "None",
+        "本次将提交 {count} 个改动字段；未改动的字段不会发送。": "Submitting {count} changed fields; unchanged fields are not sent.",
+        "方向：{direction}": "Direction: {direction}",
+        "扫描已提交（{count} 个文件夹），可在下方查看进度": "Scan submitted ({count} folders). Check progress below",
+        "已连接 · Stash {version}": "Connected · Stash {version}",
+        "登录验证通过（{slot}）": "Login verified ({slot})",
+        "{slot} 直连": "{slot} direct",
+        "清除评分 · {count} 个短片": "Clear rating · {count} scenes",
+        "完成（{failed} 个失败）": "Done ({failed} failed)",
+        "已中止（{finished} / {total}）": "Stopped ({finished} / {total})",
+        "{count} 设置": "{count} settings",
+        "刮削失败：{error}": "Scraping failed: {error}",
+        "评分：{rating}": "Rating: {rating}",
+        "没有匹配的文件夹": "No matching folders",
     ]
 
     private static let en: [String: String] = en1
@@ -1570,6 +1616,21 @@ enum L10n {
         "，跳过已含全部所选演员 {skipped} 个": "、選択した出演者をすべて含む {skipped} 件をスキップ",
         "，跳过已在集合中的短片 {skipped} 个": "、{skipped} 件は既にコレクションに含まれています",
         "，跳过已有工作室 {skipped} 个": "、スタジオ設定済みの {skipped} 件をスキップ",
+        // M8 插值调用点迁移补齐
+        "未选": "未選択",
+        "本次将提交 {count} 个改动字段；未改动的字段不会发送。": "{count} 件の変更フィールドを送信します。変更していないフィールドは送信されません。",
+        "方向：{direction}": "並び順：{direction}",
+        "扫描已提交（{count} 个文件夹），可在下方查看进度": "スキャンを送信しました（{count} フォルダ）。下で進捗を確認できます",
+        "已连接 · Stash {version}": "接続済み · Stash {version}",
+        "登录验证通过（{slot}）": "ログイン確認済み（{slot}）",
+        "{slot} 直连": "{slot} 直接接続",
+        "清除评分 · {count} 个短片": "評価をクリア · {count} 件",
+        "完成（{failed} 个失败）": "完了（{failed} 件失敗）",
+        "已中止（{finished} / {total}）": "中止（{finished} / {total}）",
+        "{count} 设置": "設定 {count} 件",
+        "刮削失败：{error}": "スクレイピングに失敗：{error}",
+        "评分：{rating}": "評価：{rating}",
+        "没有匹配的文件夹": "一致するフォルダがありません",
     ]
 
     private static let ja: [String: String] = ja1

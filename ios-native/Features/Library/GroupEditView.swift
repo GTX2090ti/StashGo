@@ -9,6 +9,7 @@ struct GroupEditView: View {
     var onChanged: () -> Void = {}
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: GroupDraft
@@ -67,7 +68,7 @@ struct GroupEditView: View {
                 }
             }
 
-            Section("标签（\(draft.tagIDs.count)）") {
+            Section(L10n.t("标签（{count}）", settings.language, ["count": draft.tagIDs.count])) {
                 tagChips
                 Button("选择标签") { showTagPicker = true }
             }
@@ -224,7 +225,7 @@ struct GroupEditView: View {
             onChanged()
             dismiss()
         } catch {
-            errorMessage = "保存失败：\(describeError(error))"
+            errorMessage = L10n.t("保存失败：{error}", settings.language, ["error": describeError(error)])
         }
     }
 }
