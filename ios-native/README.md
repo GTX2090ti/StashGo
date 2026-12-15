@@ -80,8 +80,7 @@ ios-native/
 ├── project.yml                      # XcodeGen：App + StashGoTests 两个 target
 ├── App/
 │   ├── StashGoApp.swift             # @main + RootView（有档案进主界面，否则登录）
-│   ├── AppContainer.swift           # 设置/日志/会话装配，按超时缓存 URLSession
-│   └── Info.plist                   # 由 XcodeGen 生成，含 ATS、局域网与 FaceID 说明
+│   └── AppContainer.swift           # 设置/日志/会话装配，按超时缓存 URLSession
 ├── Core/
 │   ├── GraphQL/JSONValue.swift      # 变量用的最小 JSON 类型（Sendable）
 │   ├── GraphQL/StashError.swift     # 错误分类（含 not implemented / 业务失败），单独识别 401/403
@@ -97,6 +96,8 @@ ios-native/
 │   └── Settings/SettingsView.swift  # 外观、隐私开关、超时、档案、存储状态
 └── Tests/                           # Swift Testing：地址、JSON、传输、Keychain、设置
 ```
+
+> `App/Info.plist` 不随仓库提交，由 XcodeGen 在 `xcodegen generate` 时按 `project.yml` 生成（含 ATS、局域网与 FaceID 说明）。
 
 > M1 的「连接诊断」页面在 M2 搬到了 `Features/Diagnostics/DiagnosticsView.swift`，入口在设置 → 排查。
 

@@ -25,16 +25,33 @@ App ──► Features ──► Data ──► Core
 Flutter 版的做法值得照抄的部分：**不写死字段**。它用 introspection 查 `mutationFields` / `inputFields`，按服务端实际支持的字段裁剪请求，从而同时兼容 0.31.x 的多个小版本。原生版沿用这个思路。
 
 ```swift
-protocol GraphQLClient: Sendable {
-    func query<Variables: Encodable & Sendable, Response: Decodable & Sendable>(
-        _ operation: GraphQLOperation<Variables, Response>
+/// 一次 GraphQL 调用的「文档 + 变量」，动态拼装的结果可直接单测。
+struct GraphQLRequest: Sendable, Equatable {
+    let document: String
+    let variables: [String: JSONValue]
+}
+
+/// 无状态传输层：一次 POST，不含选路与重试。
+struct GraphQLTransport: Sendable {
+    let session: URLSession
+
+    func send<Response: Decodable & Sendable>(
+        endpoint: URL,
+        apiKey: String,
+        query: String,
+        variables: [String: JSONValue],
+        as responseType: Response.Type,
+        timeout: TimeInterval = 10
     ) async throws -> Response
 }
 
-struct GraphQLOperation<Variables: Encodable & Sendable, Response: Decodable & Sendable>: Sendable {
-    let document: String          // 静态片段，字段由 FieldSet 在运行时拼接
-    let variables: Variables
-    let requires: FieldRequirement? // 依赖 introspection 时才裁剪
+/// 唯一出口：槽位、换槽冷却、introspection 缓存都在 actor 内。
+actor StashAPI {
+    func request<Response: Decodable & Sendable>(
+        _ document: String,
+        variables: [String: JSONValue] = [:],
+        timeout: TimeInterval = 10
+    ) async throws -> Response
 }
 ```
 
@@ -42,7 +59,7 @@ struct GraphQLOperation<Variables: Encodable & Sendable, Response: Decodable & S
 
 - **端点**：单一 `POST {baseUrl}/graphql`，头部 `ApiKey: <key>`（对齐 Flutter 版，不用 Authorization）。
 - **错误映射**：把 GraphQL `errors[]`、HTTP 状态、解码失败映射成 `StashError`（`.unauthorized` / `.notImplemented` / `.timeout` / `.decoding(message)` / `.server(message)`），UI 层只处理枚举，不解析原文。
-- **裁剪缓存**：`FieldSet` 结果（如 `performerFields`、`studioFields`、`mutationFields`）按「档案 + 地址 + 密钥」缓存；**这是 Flutter 版 1.7.1 修过的 bug**（每次 rebuild 都重发一次 introspection 请求），原生版在 `App` 装配时加载一次即可。
+- **裁剪缓存**：`mutationFields` / `inputFields(_:)` / `objectFields(_:)` 的探测结果按 `StashAPI` 实例缓存（换档案 / 改地址即随会话重建）；**这是 Flutter 版 1.7.1 修过的 bug**（每次 rebuild 都重发一次 introspection 请求），原生版在 `App` 装配时加载一次即可。
 - **超时**：`URLSessionConfiguration.timeoutIntervalForRequest = 10s`、`...ForResource = 15s`，且**在 App 启动时从存储载入用户设置**，不放在内存默认值里（Flutter 版 1.2.14 的修复点）。
 - **请求日志**：`NetLog` 环形缓冲区（最近 500 条，与 Flutter 版上限一致），诊断页与网络日志页可看方法、耗时、状态、错误摘要，不记 API Key。
 
@@ -164,7 +181,7 @@ enum LibraryRoute: Hashable {
 ## 11. 测试
 
 - `Domain`：纯解码测试，用固定 JSON（从 Flutter 版测试里取样本）。
-- `Data`：`GraphQLClient` 协议注入 stub，验证字段裁剪、错误映射、任务并发上限与中止条件。
+- `Data`：用 `URLProtocol` 桩拦截请求，验证字段裁剪、错误映射、换槽条件、分块与中止条件。
 - `Core`：Keychain 用内存替身；文件存储测原子写与损坏恢复。
 - 不用 UI 测试兜底核心逻辑——Flutter 版 39 个页面里没有 widget test 也活得好好的，但数据层的回归必须挡住。
 
