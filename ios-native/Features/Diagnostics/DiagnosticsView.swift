@@ -39,7 +39,11 @@ struct DiagnosticsView: View {
                 }
             }
 
-            SwiftUI.Section(header: Text(L10n.t("连接状态", language)), content: {
+            SwiftUI.Section(header: Text(L10n.t("连接状态", language)), footer: {
+                if !settings.lastSwitchReason.isEmpty {
+                    Text(settings.lastSwitchReason)
+                }
+            }) {
                 if isLoading {
                     HStack {
                         ProgressView()
@@ -76,11 +80,7 @@ struct DiagnosticsView: View {
                     Task { await refresh() }
                 }
                 .disabled(isLoading)
-            }, footer: {
-                if !settings.lastSwitchReason.isEmpty {
-                    Text(settings.lastSwitchReason)
-                }
-            })
+            }
 
             SwiftUI.Section(header: Text(L10n.t("登录与会话", language))) {
                 LabeledContent(
