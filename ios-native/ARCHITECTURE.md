@@ -44,7 +44,7 @@ struct GraphQLOperation<Variables: Encodable & Sendable, Response: Decodable & S
 - **错误映射**：把 GraphQL `errors[]`、HTTP 状态、解码失败映射成 `StashError`（`.unauthorized` / `.notImplemented` / `.timeout` / `.decoding(message)` / `.server(message)`），UI 层只处理枚举，不解析原文。
 - **裁剪缓存**：`FieldSet` 结果（如 `performerFields`、`studioFields`、`mutationFields`）按「档案 + 地址 + 密钥」缓存；**这是 Flutter 版 1.7.1 修过的 bug**（每次 rebuild 都重发一次 introspection 请求），原生版在 `App` 装配时加载一次即可。
 - **超时**：`URLSessionConfiguration.timeoutIntervalForRequest = 10s`、`...ForResource = 15s`，且**在 App 启动时从存储载入用户设置**，不放在内存默认值里（Flutter 版 1.2.14 的修复点）。
-- **请求日志**：`NetLog` 环形缓冲区（最近 200 条），诊断页可看方法、耗时、状态、错误摘要，不记 API Key。
+- **请求日志**：`NetLog` 环形缓冲区（最近 500 条，与 Flutter 版上限一致），诊断页与网络日志页可看方法、耗时、状态、错误摘要，不记 API Key。
 
 ## 3. 网络选路（NetHealth）
 
@@ -63,10 +63,12 @@ Flutter 版的行为，原生版照做：
 |---|---|---|
 | 档案列表（名称、lan/wan 地址、地址前缀） | `Application Support/profiles.json` | 原子写（写临时文件 + `replaceItemAt`） |
 | API Key | Keychain，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | 不出现在 JSON 里；删除档案时同步删条目 |
-| 偏好（外观、语言、安全模式、生物锁、当前档案、手动锁定） | `UserDefaults` | 键名沿用 Flutter 版的语义（`safe_mode` 等），便于两版共存时对照 |
+| 偏好（外观、语言、安全模式、生物锁、当前档案） | `UserDefaults` | 键名沿用 Flutter 版的语义（`safe_mode` / `language` 等），便于两版共存时对照 |
 | 图片 | `URLCache` + 内存 LRU | 上限 200 MB，超出按 LRU 淘汰 |
 
 **降级路径**：Keychain 写入失败（模拟器/企业环境偶发）时不阻塞登录，标记 `storageAvailable = false`，设置页显示「当前以非安全方式保存」——这不是可选项，Flutter 版正是靠它保证功能不坏。
+
+**会话解锁标记**（`unlockedThisSession`）只存内存：冷启动必为未解锁；进后台时清掉，回前台要求重新验证；关闭生物锁时一并清掉。与 Flutter 的 `AppSettings.unlockedThisSession` 语义一致。
 
 ## 5. 并发与批量任务
 
@@ -147,7 +149,7 @@ enum LibraryRoute: Hashable {
 
 ## 9. 本地化
 
-- String Catalog（`.xcstrings`），三种语言：`zh-Hans`、`en`、`ja`。Flutter 侧 695 条文案，迁移时先导 P0 页面（登录、短片、设置）的词条，其余按里程碑补。
+- 文案用中文原文作键：M6 先由 `Core/Support/L10n` 的查表覆盖设置 / 锁屏 / 日志 / 诊断 / 标签页（94 条），查不到回落中文；M7 再迁到 String Catalog（`.xcstrings`），三种语言 `zh-Hans`、`en`、`ja`，对齐 Flutter 的 695 条。
 - 复数与日期用 `FormatStyle`，不要手写 `"N 岁"` 的拼接：`age.formatted(.number)` + 本地化模板。
 - 语言切换后根视图重建（`id(Locale)`），与 Flutter 版 `ValueKey('root-...')` 的做法等价。
 

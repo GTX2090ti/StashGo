@@ -35,19 +35,21 @@ struct HomeView: View {
         TabView {
             // 列表页自带 NavigationStack（它有基于 path 的返回刷新逻辑），这里不再套一层。
             SceneListView(mode: .all)
-                .tabItem { Label("短片", systemImage: "film") }
+                .tabItem { Label(L10n.t("短片", settings.language), systemImage: "film") }
 
             SceneListView(mode: .favorites)
-                .tabItem { Label("收藏", systemImage: "star") }
+                .tabItem { Label(L10n.t("收藏", settings.language), systemImage: "star") }
 
             // 资料库自带 NavigationStack（四子页共用一条路由），这里不再套一层。
             LibraryView()
-                .tabItem { Label("资料库", systemImage: "books.vertical") }
+                .tabItem {
+                    Label(L10n.t("资料库", settings.language), systemImage: "books.vertical")
+                }
 
             NavigationStack {
                 SettingsView()
             }
-            .tabItem { Label("设置", systemImage: "gearshape") }
+            .tabItem { Label(L10n.t("设置", settings.language), systemImage: "gearshape") }
         }
     }
 }

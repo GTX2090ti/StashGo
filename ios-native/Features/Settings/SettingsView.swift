@@ -1,42 +1,91 @@
 import SwiftUI
 
-/// 设置：外观、隐私、网络、档案、诊断入口、关于。
-/// 安全模式的实际打码与锁屏拦截在 M6 生效，这里先把开关与持久化打通。
+/// 设置：外观、语言、隐私（安全模式 / 生物识别锁）、网络、档案、工具、诊断、关于。
+///
+/// M6 起三语切换即时生效（`.id(语言)` 重建 + `L10n` 查表），安全模式与生物锁
+/// 都接系统能力：图片打码走 `RemoteImage`，验证走 `LocalAuthentication`。
 struct SettingsView: View {
     @Environment(SettingsStore.self) private var settings
 
+    @State private var showLanguage = false
+
+    private var language: AppLanguage { settings.language }
+    private var biometricsAvailable: Bool { BiometricAuthenticator.hasBiometrics() }
+
     var body: some View {
         Form {
-            Section("外观") {
-                Picker("主题", selection: Binding(
+            Section {
+                Picker(L10n.t("主题", language), selection: Binding(
                     get: { settings.appearance },
                     set: { settings.setAppearance($0) }
                 )) {
                     ForEach(Appearance.allCases) { option in
-                        Text(option.label).tag(option)
+                        Text(L10n.t(option.label, language)).tag(option)
                     }
                 }
                 .pickerStyle(.segmented)
+
+                Button {
+                    showLanguage = true
+                } label: {
+                    HStack {
+                        Text(L10n.t("语言", language))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(L10n.languageName(settings.language, preference: settings.language))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            } header: {
+                Text(L10n.t("外观", language))
+            } footer: {
+                Text(L10n.t("语言切换立即生效；未收录的文案暂时保留中文。", language))
             }
 
             Section {
-                Toggle("安全模式", isOn: Binding(
+                Toggle(L10n.t("安全模式", language), isOn: Binding(
                     get: { settings.safeMode },
                     set: { settings.setSafeMode($0) }
                 ))
-                Toggle("生物识别锁", isOn: Binding(
+                Text(L10n.t("缩略图打码，长按可临时查看", language))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Toggle(L10n.t("生物识别锁", language), isOn: Binding(
                     get: { settings.biometricLock },
                     set: { settings.setBiometricLock($0) }
                 ))
+                .disabled(!biometricsAvailable && !settings.biometricLock)
+                Text(
+                    L10n.t(
+                        biometricsAvailable
+                            ? "启动 App 与回到前台时需 Face ID / 指纹验证"
+                            : "此设备不支持生物识别",
+                        language
+                    )
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+                if settings.biometricLock {
+                    Button(L10n.t("立即锁定", language)) {
+                        settings.resetUnlocked()
+                    }
+                }
             } header: {
-                Text("隐私")
+                Text(L10n.t("隐私", language))
             } footer: {
-                Text("开关会立即持久化；打码与锁屏拦截至 M6 生效，届时同一份设置直接接管。")
+                if settings.biometricLock {
+                    Text(L10n.t("立即锁定会清掉本次会话的解锁状态，回到前台需要重新验证。", language))
+                }
             }
 
             Section {
                 Stepper(
-                    "请求超时 \(Int(settings.requestTimeout)) 秒",
+                    "\(L10n.t("请求超时", language)) \(Int(settings.requestTimeout))\(unit)",
                     value: Binding(
                         get: { Int(settings.requestTimeout) },
                         set: { settings.setTimeout(request: TimeInterval($0), resource: nil) }
@@ -44,7 +93,7 @@ struct SettingsView: View {
                     in: 5...30
                 )
                 Stepper(
-                    "整体超时 \(Int(settings.resourceTimeout)) 秒",
+                    "\(L10n.t("整体超时", language)) \(Int(settings.resourceTimeout))\(unit)",
                     value: Binding(
                         get: { Int(settings.resourceTimeout) },
                         set: { settings.setTimeout(request: nil, resource: TimeInterval($0)) }
@@ -53,9 +102,9 @@ struct SettingsView: View {
                     step: 5
                 )
             } header: {
-                Text("网络")
+                Text(L10n.t("网络", language))
             } footer: {
-                Text("这两个值在启动时载入，冷启动不会回落到默认值。")
+                Text(L10n.t("这两个值在启动时载入，冷启动不会回落到默认值。", language))
             }
 
             Section {
@@ -69,7 +118,7 @@ struct SettingsView: View {
                                     .foregroundStyle(.primary)
                                 Text(
                                     profile.lanURL.isEmpty
-                                        ? "未填写内网地址"
+                                        ? L10n.t("未填写内网地址", language)
                                         : URLNormalizer.displayHost(profile.lanURL)
                                 )
                                 .font(.caption)
@@ -90,63 +139,107 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Text("服务器档案")
+                Text(L10n.t("服务器档案", language))
             } footer: {
-                Text("左滑删除会同时清掉该档案在钥匙串里的 API Key。")
+                Text(L10n.t("左滑删除会同时清掉该档案在钥匙串里的 API Key。", language))
             }
 
             Section {
-                NavigationLink("Stash 任务") {
+                NavigationLink(L10n.t("Stash 任务", language)) {
                     TasksView()
                 }
-                NavigationLink("插件") {
+                NavigationLink(L10n.t("插件", language)) {
                     PluginsView()
                 }
-                NavigationLink("削刮器包") {
+                NavigationLink(L10n.t("削刮器包", language)) {
                     ScraperPackagesView()
                 }
             } header: {
-                Text("Stash 服务端")
+                Text(L10n.t("Stash 服务端", language))
             } footer: {
-                Text("扫描 / 生成 / 清理任务与进度、已安装插件、削刮器包的查看与安装。安装包后会自动重载削刮器，不必重启容器。")
+                Text(L10n.t("扫描 / 生成 / 清理任务与进度、已安装插件、削刮器包的查看与安装。安装包后会自动重载削刮器，不必重启容器。", language))
             }
 
             Section {
-                NavigationLink("重复短片去重") {
+                NavigationLink(L10n.t("重复短片去重", language)) {
                     DuplicatesView()
                 }
             } header: {
-                Text("媒体库工具")
+                Text(L10n.t("媒体库工具", language))
             } footer: {
-                Text("按 phash 距离与时长差查找疑似重复短片，组内保留一个并合并其余；合并后源条目从库中移除。")
+                Text(L10n.t("按 phash 距离与时长差查找疑似重复短片，组内保留一个并合并其余；合并后源条目从库中移除。", language))
             }
 
             Section {
-                NavigationLink("连接诊断") {
+                NavigationLink(L10n.t("连接诊断", language)) {
                     DiagnosticsView()
                 }
+                NavigationLink(L10n.t("网络日志", language)) {
+                    NetLogView()
+                }
             } header: {
-                Text("排查")
+                Text(L10n.t("排查", language))
             } footer: {
-                Text("查看 Stash 版本、当前生效地址、往返延迟与上次选路原因。")
+                Text(L10n.t("诊断看版本 / 地址 / 延迟；日志记录每次请求的状态与耗时（不含 API Key）。", language))
             }
 
             if !settings.storageAvailable {
                 Section {
-                    Label("本地存储不可用", systemImage: "exclamationmark.shield.fill")
+                    Label(L10n.t("本地存储不可用", language), systemImage: "exclamationmark.shield.fill")
                         .foregroundStyle(.orange)
                 } footer: {
-                    Text("档案文件或钥匙串写入失败，API Key 可能未安全保存。功能可用，但建议检查设备是否设置了锁屏密码。")
+                    Text(L10n.t("档案文件或钥匙串写入失败，API Key 可能未安全保存。功能可用，但建议检查设备是否设置了锁屏密码。", language))
                 }
             }
 
-            Section("关于") {
-                LabeledContent("版本", value: Self.appVersion)
-                LabeledContent("构建", value: Self.buildNumber)
+            Section(L10n.t("关于", language)) {
+                LabeledContent(L10n.t("版本", language), value: Self.appVersion)
+                LabeledContent(L10n.t("构建", language), value: Self.buildNumber)
                 LabeledContent("Flutter 版对照", value: "1.7.2+704")
             }
         }
-        .navigationTitle("设置")
+        .navigationTitle(L10n.t("设置", language))
+        .sheet(isPresented: $showLanguage) {
+            languageSheet
+        }
+    }
+
+    // MARK: - 语言选择
+
+    private var languageSheet: some View {
+        NavigationStack {
+            List {
+                ForEach(AppLanguage.allCases) { option in
+                    Button {
+                        showLanguage = false
+                        settings.setLanguage(option)
+                    } label: {
+                        HStack {
+                            Text(L10n.languageName(option, preference: language))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if option == settings.language {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(L10n.t("语言", language))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L10n.t("完成", language)) { showLanguage = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    /// 超时单位：中文 / 日文用「秒」，英文用 s。
+    private var unit: String {
+        L10n.effectiveCode(language) == "en" ? "s" : "秒"
     }
 
     private static var appVersion: String {

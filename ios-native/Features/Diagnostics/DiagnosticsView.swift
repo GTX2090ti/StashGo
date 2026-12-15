@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// 连接诊断（M1 能力保留）：版本、当前地址、延迟、选路原因。
+/// 连接诊断：档案、生效地址、延迟、选路原因、Stash 版本、会话与存储。
+///
+/// 与 Flutter 的 `diagnostics_page.dart` 同字段口径；两侧地址的独立测速属于
+/// NetRouter（尚未实现），这里只显示当前生效地址的实测往返延迟。
 struct DiagnosticsView: View {
     @Environment(AppContainer.self) private var container
     @Environment(SettingsStore.self) private var settings
@@ -10,77 +13,107 @@ struct DiagnosticsView: View {
     @State private var errorMessage: String?
     @State private var isLoading = false
 
+    private var language: AppLanguage { settings.language }
+
     var body: some View {
         List {
-            Section("服务器") {
+            Section(L10n.t("当前档案", language)) {
                 if let profile = settings.currentProfile {
-                    LabeledContent("档案", value: profile.name)
+                    LabeledContent(L10n.t("档案", language), value: profile.name)
                     LabeledContent(
-                        "内网",
-                        value: profile.lanURL.isEmpty
-                            ? "未填写"
-                            : URLNormalizer.displayHost(profile.lanURL)
+                        L10n.t("生效地址", language),
+                        value: state?.activeSlot.label ?? profile.preferredSlot.label
                     )
                     LabeledContent(
-                        "外网",
-                        value: profile.wanURL.isEmpty
-                            ? "未填写"
-                            : URLNormalizer.displayHost(profile.wanURL)
+                        L10n.t("生效 URL", language),
+                        value: profile.imageBaseURL.isEmpty
+                            ? L10n.t("（未配置）", language)
+                            : profile.imageBaseURL
+                    )
+                    LabeledContent(
+                        L10n.t("选路结论", language),
+                        value: settings.lastSwitchReason.isEmpty ? "—" : settings.lastSwitchReason
                     )
                 } else {
-                    Text("没有选中档案").foregroundStyle(.secondary)
+                    Text(L10n.t("没有选中档案", language)).foregroundStyle(.secondary)
                 }
             }
 
-            Section("连接状态") {
+            Section(L10n.t("连接状态", language)) {
                 if isLoading {
                     HStack {
                         ProgressView()
-                        Text("正在读取版本…").foregroundStyle(.secondary)
+                        Text(L10n.t("正在读取版本…", language))
+                            .foregroundStyle(.secondary)
                     }
                 } else if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 } else if let version {
-                    LabeledContent("Stash 版本", value: version)
+                    LabeledContent(L10n.t("Stash 版本", language), value: version)
                     if let state {
-                        LabeledContent("当前地址", value: state.activeSlot.label)
-                        if let latency = state.latencyMs[state.activeSlot] {
-                            LabeledContent("往返延迟", value: "\(latency) ms")
-                        }
+                        LabeledContent(
+                            L10n.t("内网地址", language),
+                            value: latencyText(state.latencyMs[.lan])
+                        )
+                        LabeledContent(
+                            L10n.t("外网地址", language),
+                            value: latencyText(state.latencyMs[.wan])
+                        )
                         if state.consecutiveFailures > 0 {
-                            LabeledContent("连续失败", value: "\(state.consecutiveFailures) 次")
-                                .foregroundStyle(.orange)
+                            LabeledContent(
+                                L10n.t("连续失败", language),
+                                value: "\(state.consecutiveFailures)"
+                            )
+                            .foregroundStyle(.orange)
                         }
                     }
                 } else {
-                    Text("尚未连接").foregroundStyle(.secondary)
+                    Text(L10n.t("尚未连接", language)).foregroundStyle(.secondary)
                 }
 
-                Button("重新检测") {
+                Button(L10n.t("重新诊断", language)) {
                     Task { await refresh() }
                 }
                 .disabled(isLoading)
-
+            } footer: {
                 if !settings.lastSwitchReason.isEmpty {
-                    LabeledContent("上次选路", value: settings.lastSwitchReason)
-                        .font(.footnote)
+                    Text(settings.lastSwitchReason)
                 }
             }
 
-            Section("登录与会话") {
+            Section(L10n.t("登录与会话", language)) {
                 LabeledContent(
-                    "钥匙串",
-                    value: settings.storageAvailable ? "可用" : "不可用（已降级）"
+                    L10n.t("钥匙串", language),
+                    value: settings.storageAvailable
+                        ? L10n.t("可用", language)
+                        : L10n.t("不可用（已降级）", language)
                 )
-                LabeledContent("请求超时", value: "\(Int(settings.requestTimeout)) 秒")
-                LabeledContent("整体超时", value: "\(Int(settings.resourceTimeout)) 秒")
+                LabeledContent(
+                    L10n.t("请求超时", language),
+                    value: "\(Int(settings.requestTimeout))\(unit)"
+                )
+                LabeledContent(
+                    L10n.t("整体超时", language),
+                    value: "\(Int(settings.resourceTimeout))\(unit)"
+                )
             }
         }
-        .navigationTitle("诊断")
+        .navigationTitle(L10n.t("诊断", language))
         .navigationBarTitleDisplayMode(.inline)
         .task { await refresh() }
         .refreshable { await refresh() }
+    }
+
+    private var unit: String {
+        L10n.effectiveCode(language) == "en" ? "s" : "秒"
+    }
+
+    private func latencyText(_ milliseconds: Int?) -> String {
+        guard let milliseconds, milliseconds > 0 else {
+            return L10n.t("未配置", language)
+        }
+        return "\(milliseconds) ms"
     }
 
     private func refresh() async {

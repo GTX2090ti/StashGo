@@ -117,23 +117,37 @@ final class RemoteImageLoader {
     }
 }
 
-/// 带鉴权头的网络图。安全模式打码在 M6 接入（单层模糊，不在清晰原图上叠加）。
+/// 带鉴权头的网络图。安全模式开启时单层模糊 + 锁形角标，长按临时查看。
+///
+/// 与 Flutter 的 `AuthImage` 一致：只渲染**模糊后**的图，不在清晰原图上叠模糊层
+/// ——叠加时底层仍是清晰原图，模糊层半透明处会漏出真实内容。
 struct RemoteImage: View {
     var rawPath: String
     var contentMode: ContentMode = .fill
 
     @Environment(AppSession.self) private var session
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.displayScale) private var displayScale
 
     @State private var image: UIImage?
+    /// 长按后本视图临时解除打码（与 Flutter 的 `_revealed` 一样只在当前实例有效）。
+    @State private var revealed = false
+
+    private var isMasked: Bool {
+        settings.safeMode && !revealed
+    }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
                 if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: contentMode)
+                    if isMasked {
+                        masked(image)
+                    } else {
+                        Image(uiImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: contentMode)
+                    }
                 } else {
                     placeholder
                 }
@@ -144,6 +158,34 @@ struct RemoteImage: View {
                 await load(size: proxy.size)
             }
         }
+    }
+
+    /// 不透明底 + 模糊图层 + 角标：底一定要不透明，否则模糊边缘会透明露底。
+    private func masked(_ image: UIImage) -> some View {
+        ZStack {
+            Rectangle().fill(Color(.secondarySystemBackground))
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(contentMode: contentMode)
+                .blur(radius: 18)
+            VStack {
+                HStack {
+                    Spacer(minLength: 0)
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(4)
+                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(6)
+        }
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 0.35) {
+            withAnimation(.easeOut(duration: 0.15)) { revealed = true }
+        }
+        .accessibilityLabel(L10n.t("已打码，长按查看", settings.language))
     }
 
     private var placeholder: some View {

@@ -14,16 +14,16 @@
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
 | 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
 
-## 本轮（M5）进度
+## 本轮（M6）进度
 
 **状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
 
 | 类别 | 已实现（未编译） | 仍为未开始 |
 |---|---|---|
-| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindPerformer`、`FindStudios`、`FindStudio`、`FindStudioByName`、`FindTags`、`FindTag`、`FindTagByName`、`FindGroups`、`FindGroup`、`SceneGroups`、`FindDuplicateScenes`、`ScrapeSingleScene`、`ScrapeSceneURL`、`ScrapeSinglePerformer`、`ScrapePerformerURL`、`ScrapeSingleStudio`、`ListScrapers`、`InstalledPkgs`、`AvailablePkgs` | 批量识别（`metadataIdentify` 尚无入口） |
-| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`SceneMerge`、`DestroyScene`、`CreateTag`、`CreateStudio`、`UpdateStudio`、`DestroyStudio`、`CreatePerformer`、`UpdatePerformer`、`DestroyPerformer`、`PerformerMerge`、`GroupCreate`、`GroupUpdate`、`InstallPkgs`、`metadataScan`、`metadataGenerate` / `generate`、`metadataClean`、`metadataAutoTag` / `autoTag`、`reloadScrapers` | 批量识别（`metadataIdentify` / `identify`） |
-| 页面 | 登录、短片列表（含多选「生成封面」）、筛选面板、短片详情（刮削 / 合并 / 生成封面入口）、短片编辑、资料库四子页（标签 / 演员 / 工作室 / 集合）、演员 / 工作室 / 集合表单、演员合并、演员 / 工作室刮削入口、刮削页（片段 / 名称 / URL）、短片合并页、去重页、**Stash 任务页**、**插件页**、**削刮器包页**、设置、诊断 | 收藏（演员 / 工作室子页）、批量识别、统计、锁屏、网络日志、Releases |
-| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样、对象类型 introspection 裁剪、刮削图片下载转 base64、按名复用 / 新建演员标签工作室、**任务能力探测（Mutation / ScanMetadataInput）**、**包类型探测 + 包字段裁剪**、**依赖自动补齐** | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
+| 查询 | M2–M5 的 23 个查询全部落地（含 `InstalledPkgs` / `AvailablePkgs`） | 批量识别（`metadataIdentify` 尚无入口） |
+| 变更 | M2–M5 的 17 个变更 + 任务类操作（`metadataScan` / `metadataGenerate` / `metadataClean` / `metadataAutoTag` / `reloadScrapers`） | 批量识别（`identify`） |
+| 页面 | 登录、短片列表（含生成封面）、筛选面板、短片详情 / 编辑、资料库四子页与表单、演员合并、刮削三模式、短片合并、去重、Stash 任务、插件、削刮器包、设置（外观 / 语言 / 隐私）、**锁屏页**、诊断、**网络日志** | 收藏（演员 / 工作室子页）、批量识别、统计、Releases |
+| 基础设施 | 错误映射、换槽条件收敛、合并搜索 + 并集 count、筛选选项缓存、批量任务中心、鉴权图片 + 降采样、introspection 裁剪、刮削图片转 base64、任务能力探测、包字段裁剪与依赖补齐、**安全模式打码（长按查看）**、**快照遮挡 + 生物锁**、**L10n 查表（94 条）**、**NetLog 500 条 + 导出** | NetRouter 双侧测速与自动选路、String Catalog 全量、无障碍标签、性能剖析 |
 
 > 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，M2 提前落地；M3 把 `CreateStudio` / `GroupCreate` 扩展为带 `extra` 字段，供资料库新建表单使用。
 >
@@ -32,6 +32,8 @@
 > M4 的刮削只调用 Stash 的 GraphQL 与外部图片 URL，客户端不实现刮削器；写回沿用 Flutter 语义：空字段不写、标签取并集、短片默认保留本地工作室、演员默认保留本地名字、演员重名时跳过 name。
 >
 > M5 的任务与包同样只调 Stash 接口：扫描 / 生成 / 清理 / 自动打标签是 GraphQL 变更，任务队列与插件是 GraphQL 查询，客户端不解析媒体文件、不实现削刮器。
+>
+> M6 的隐私能力全部用系统框架：打码在 `RemoteImage` 渲染层，快照遮挡走 `scenePhase`，生物锁走 `LocalAuthentication`（允许回退系统密码），零第三方依赖。
 
 ## 一、GraphQL 操作 → StashAPI
 
@@ -165,15 +167,15 @@
 | `api/stash_api.dart`（2,632 行含 4 文件） | `Data/StashAPI` + `Core/GraphQL` | 请求构造、字段裁剪、错误映射 | P0 |
 | `api/filter_options_cache.dart` | `Data/FilterOptionsCache` | 筛选选项单次拉取 + 缓存 | P0 |
 | `api/net_health.dart` | `Core/Network/NetRouter` | 内网 / 外网选路、延迟探测、20s 冷却 | P0 |
-| `api/net_log.dart` | `Core/Network/NetLog` | 环形日志（200 条，脱敏） | P2 |
-| `settings/app_settings.dart` | `Core/Storage/SettingsStore` | 档案、外观、语言、安全模式、生物锁、槽位 | P0 |
+| `api/net_log.dart` | `Core/Network/NetLog` | 环形日志（500 条，脱敏） | P2 |
+| `settings/app_settings.dart` | `Core/Storage/SettingsStore` | 档案、外观、**语言**、安全模式、生物锁、会话解锁标记、槽位 | P0 |
 | `settings/secure_store.dart` | `Core/Storage/Keychain` | API Key 存储 + 降级标记 | P0 |
 | `tasks/batch_task_center.dart` | `Data/BatchTaskCenter` | 串行队列 + 每 100 个 id 一块 / 逐条操作 4 路并发 + 连续 3 块失败中止 | P0 |
 | `widgets/common.dart`（9 个组件） | `Features/Shared/*` | `AuthImage`→`RemoteImage`、`SectionTitle`/`FoldSection`/`InfoRow`/`StatusView` 等 | P0 |
 | `widgets/batch_task_button.dart` | 工具栏任务按钮 | 进度 / 取消 / 清理 | P0 |
 | `widgets/server_switcher.dart` / `slot_badge.dart` | 工具栏档案切换 + 槽位徽标 | 显示当前内 / 外网与延迟 | P0 |
 | `widgets/zh_toolbar.dart` | — | **不迁移**：当初为鸿蒙系统粘贴菜单失效而自绘，iOS 用系统文本选择菜单 | — |
-| `l10n/*.dart`（695 条 × 3） | `Resources/Localizable.xcstrings` | 按里程碑增量导入 | P0 起 |
+| `l10n/*.dart`（695 条 × 3） | `Core/Support/L10n`（M6，94 条）→ `Resources/Localizable.xcstrings`（M7 全量） | 按里程碑增量导入；未收录回落中文 | P0 起 |
 
 ## 五、明确的取舍
 

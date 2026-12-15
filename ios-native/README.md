@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1 + M2 + M3 + M4 + M5 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、任务 / 插件 / 削刮器包），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1～M5 代码已落地并新增 M6 的隐私与诊断能力（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重、任务 / 插件 / 削刮器包、安全模式 / 生物锁 / 三语切换 / 网络日志），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -84,7 +84,7 @@ ios-native/
 │   ├── GraphQL/JSONValue.swift      # 变量用的最小 JSON 类型（Sendable）
 │   ├── GraphQL/StashError.swift     # 错误分类（含 not implemented / 业务失败），单独识别 401/403
 │   ├── GraphQL/GraphQLTransport.swift  # 一次 POST，不含重试
-│   ├── Network/NetLog.swift         # 环形日志 200 条，不记 API Key
+│   ├── Network/NetLog.swift         # 环形日志 500 条，不记 API Key
 │   ├── Storage/KeychainStore.swift  # AfterFirstUnlockThisDeviceOnly
 │   ├── Storage/SettingsStore.swift  # 档案 JSON + 偏好，同步载入
 │   └── Support/URLNormalizer.swift  # 对齐 Flutter normalizeBase
@@ -146,7 +146,7 @@ ios-native/
 
 1. **编辑写回语义**：Flutter 的编辑页「非空才提交」，把标题 / 日期 / 工作室清空后保存不会生效；原生版按 FEATURE_MAP 的 P0 验收改成差异提交，清空会真的写空。服务端 `tag_ids` 仍是全量替换，集合成员关系只在读到原值时才提交。
 2. **返回保持位置**：原生版不靠「清空后恢复偏移」，而是静默刷新不清空列表；排序 / 筛选变化仍回到顶部。
-3. **图片基址**：暂取档案首选的地址（内网优先），没有跟随 `NetRouter` 的实时槽位；M6 做诊断与选路时一起接。
+3. **图片基址**：暂取档案首选的地址（内网优先），没有跟随 `NetRouter` 的实时槽位；等做 NetRouter 双侧测速时一起接（M6 只补了诊断展示）。
 
 ## M3 已落地的文件（资料库）
 
@@ -306,6 +306,54 @@ M5 验收（真机，逐条对照 Flutter 版）：
 7. 安装成功后已安装列表自动刷新，刮削页的源列表出现新刮削器（无需重启容器）；
 8. 短片详情工具栏「生成封面」与列表多选的「封面」都会创建后台任务。
 
+## M6 已落地的文件（隐私 / 语言 / 日志）
+
+```
+ios-native/
+├── Core/Storage/AppLanguage.swift        # system / zh / en / ja，rawValue 与 Flutter 一致
+├── Core/Support/
+│   ├── L10n.swift                        # 中文原文为键的查表 + 语言解析（未收录回落中文）
+│   └── BiometricAuthenticator.swift      # LocalAuthentication 封装（.deviceOwnerAuthentication）
+├── App/StashGoApp.swift                  # scenePhase 快照遮挡、启动 / 回前台拦截、locale 注入
+├── Features/Lock/LockView.swift          # 锁屏页：自动验证 / 重试 / 解困出口
+├── Features/NetLog/{NetLogModel,NetLogView}.swift  # 实时日志、复制全部、清空
+└── Tests/{L10nTests,NetLogTests}.swift   # 语言解析与回退、日志上限 / 导出格式
+```
+
+M6 的隐私与语言交互对照：
+
+| 交互 | Flutter 版 | 原生版 |
+|---|---|---|
+| 安全模式 | 缩略图模糊（sigma 18）+ 锁角标，长按查看 | 同；`RemoteImage` 统一处理，详情封面 / 卡片 / 资料库图片一起生效 |
+| 快照遮挡 | `inactive` 起盖住界面，回前台按需保持 | 同；`scenePhase` 变化驱动遮挡层，先遮再弹锁屏 |
+| 生物锁 | `local_auth`（可回退系统密码） | `LocalAuthentication` + `.deviceOwnerAuthentication`，语义一致 |
+| 锁屏页 | 自动验证、失败可重试、不允许返回 | 同；`interactiveDismissDisabled`，另加「重新检测」 |
+| 解困出口 | 二次确认后关闭保护并进入 | 同；顺序与 Flutter 一致（先关保护再标记已解锁） |
+| 回前台策略 | 只有真正进后台才重置，inactive 不重复验证 | 同（仅 `.background` 重置会话标记） |
+| 手动锁定 | `resetUnlocked()` | 设置 → 隐私 →「立即锁定」，清标记后根视图立刻补锁屏 |
+| 外观 | 浅色 / 深色 / 跟随系统 | 同；`preferredColorScheme` 已在 M1 接通 |
+| 语言 | 系统 / 中文 / 英文 / 日文，即时重建 | 同；`.id(语言)` 重建 + `locale` 注入 + `L10n` 查表 |
+| 网络日志 | 500 条环形、复制全部、清空 | 同；actor 写、页面 1.5 秒轮询快照，条目实时出现 |
+
+M6 与 Flutter 的有意差异：
+
+1. **文案覆盖**：`L10n` 目前收录 94 条（设置、锁屏、网络日志、诊断、标签页、常用按钮），未收录的继续显示中文；Flutter 已 695 条全量，原生版按 M7 的 String Catalog 补齐。
+2. **日志字段**：原生 `NetLog.Entry` 本来就没有 category / title，导出格式为「时间 [级别] 方法 URL · HTTP · 耗时 · 消息」，与 Flutter 的字段顺序不同但信息等价。
+3. **生物锁开关**：设备不支持生物识别时，原生版允许把手上的开关关掉（只禁止再打开），Flutter 是整行禁用。
+4. **两侧独立测速**：诊断页只显示当前生效地址的实测延迟；LAN / WAN 各自探测属于 NetRouter（仍未实现），没有伪造数据。
+
+M6 验收（真机，逐条对照 Flutter 版）：
+
+1. 开安全模式后，列表卡片、详情封面、演员 / 工作室头像都变模糊并带锁角标；长按单张可看清，退出重进恢复打码；
+2. 进后台再从多任务切换器回来，缩略图里看不到任何封面内容；
+3. 开生物锁后冷启动直接弹锁屏，Face ID 通过后进主界面；取消验证停留在锁屏页；
+4. 从后台回前台会再次要求验证；控制中心下拉（inactive）不会重复弹；
+5. 设置 → 隐私 →「立即锁定」立刻回到锁屏；
+6. 设备没有可用的面容 / 指纹时，锁屏页给出说明与「关闭保护并进入」（二次确认后进主界面且开关已关）；
+7. 外观三档切换即时生效；深色模式下设置、列表、锁屏都正常；
+8. 语言切到 English / 日本語：标签页、设置、锁屏、日志、诊断的已收录文案立即变化，未收录的仍为中文；
+9. 设置 → 排查 → 网络日志能看到刚才请求的条目，复制全部得到可读文本，清空后列表为空。
+
 ## 在 Mac 上首次编译
 
 前置：macOS 26 + Xcode 26 + `brew install xcodegen`。
@@ -343,4 +391,4 @@ M2 验收（真机，逐条对照 Flutter 版）：
 
 ## 本轮之后的第一步
 
-M5 已把任务队列（扫描 / 生成 / 清理 / 自动打标签 + 进度轮询）、插件页与削刮器包页接上，数据层的包管理（`InstalledPkgs` / `AvailablePkgs` / `InstallPkgs`）与任务操作全部到位。下一步按 FEATURE_MAP 进 M6：安全模式（打码 + 快照遮挡）、生物锁、外观与语言、诊断 / 网络日志；`Features/Identify`（批量识别）与 `Features/Stats`（统计）仍待做。同时建议在真机把 M2–M5 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。
+M6 已把安全模式（打码 + 快照遮挡）、生物锁与锁屏页、三语切换、网络日志与诊断入口接上，隐私相关全部用系统框架（`LocalAuthentication`、`preferredColorScheme`、`scenePhase`），没有引入第三方依赖。下一步按 FEATURE_MAP 进 M7：String Catalog 全量（695 条 × 3）、无障碍标签、性能剖析与测试补全；`Features/Identify`（批量识别）、`Features/Stats`（统计）与 NetRouter 双侧测速仍待做。同时建议在真机把 M2–M6 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。
