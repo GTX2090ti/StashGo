@@ -2,7 +2,7 @@
 
 `ios-native/` 是 StashGo 的原生 iOS 实现：**SwiftUI + Swift 6，最低 iOS 26，零第三方依赖**，目标是与同仓库的 Flutter 版（`lib/`，21,059 行 Dart）功能对齐，交互按 iOS 原生习惯重做，而不是照搬 Flutter 的控件树。
 
-**当前状态：M1 + M2 + M3 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
+**当前状态：M1 + M2 + M3 + M4 代码已落地（工程骨架、GraphQL 数据层、登录/多档案/Keychain、短片列表 / 详情 / 编辑、资料库四个子页与演员合并、刮削与去重），全部未在 macOS / Xcode 下编译验证。** 代码在 Linux 上写成，没有 Swift 工具链；第一次构建要按下面的步骤跑，遇到报错贴回来即可。
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) —— 分层、GraphQL 客户端、状态管理、存储与安全、并发模型、构建方式
 - [FEATURE_MAP.md](FEATURE_MAP.md) —— Flutter → 原生 的逐项对照：40 个 GraphQL 操作、17 个模型、39 个页面、优先级与验收口径
@@ -140,7 +140,7 @@ ios-native/
 | 无限滚动 | 距底 400px 加载下一页 | 倒数第 5 个元素出现时预取 |
 | 批量 | 后台任务中心，100/块 | 同分块，逐条接口 4 路并发 |
 | 编辑 | 非空字段全量提交 | **只提交差异**，清空会显式提交空值 |
-| 详情 | 收藏 / 已看 / 重置 / 编辑 / 复制路径 / 默认文件 | 同；削刮 / 合并 / 清除留到 M4 |
+| 详情 | 收藏 / 已看 / 重置 / 编辑 / 复制路径 / 默认文件 | 同；M4 起增加削刮与合并入口 |
 
 与 Flutter 的有意差异（都需要在两版对照时知道）：
 
@@ -190,7 +190,7 @@ ios-native/
 
 1. **标签列表分页**：Flutter 一次性 `/allTags` 后本地搜索；原生版按名称分页 + 服务端搜索，首屏更快，数据集合一致。
 2. **详情返回刷新**：详情 / 表单 / 合并写回后只做静默刷新（按已加载页数重取），不清空列表、不跳顶。
-3. **削刮入口**：Flutter 的演员 / 工作室详情有「削刮（Stash-box）」按钮；原生版按里程碑留到 M4。
+3. **削刮入口**：Flutter 的演员 / 工作室 / 短片详情都有削刮入口；原生版 M4 已按同样位置接入（演员 / 工作室详情工具栏、短片详情工具栏），工作室只走 Stash-box 名称匹配。
 
 ## M3 验收（真机，逐条对照 Flutter 版）
 
@@ -202,6 +202,55 @@ ios-native/
 6. 工作室清空上级后，服务端 `parent_studio` 为空（不是报错）；
 7. 演员合并后源条目消失、短片与标签归并到目标；列表自动刷新；
 8. 删除演员 / 工作室有二次确认，删除后返回列表且条目消失。
+
+## M4 已落地的文件（刮削 / 去重）
+
+```
+ios-native/
+├── Domain/ScrapeModels.swift            # ScrapeKind / ScrapeSource / Scraper / StashBox / Scraped*
+├── Data/
+│   ├── StashAPI+Scrape.swift            # ListScrapers / stashBoxes / 三模式 Scrape* / 写回与按名复用
+│   └── StashAPI+Duplicates.swift        # FindDuplicateScenes / SceneMerge / DestroyScene
+├── Features/
+│   ├── Scrape/ScrapeModel.swift         # 源加载、片段 / 名称 / URL、预览、写回
+│   ├── Scrape/ScrapeView.swift          # 刮削页（短片 / 演员 / 工作室通用）
+│   ├── Duplicates/DuplicatesModel.swift # 阈值、分组、保留项、合并 / 删除
+│   ├── Duplicates/DuplicatesView.swift  # 去重页（设置 → 媒体库工具）
+│   └── SceneDetail/SceneMergeView.swift # 短片合并（详情 → 合并短片）
+└── Tests/StashAPIScrapeTests.swift      # 刮削请求 / 写回语义 / 去重 / 合并 / 删除
+```
+
+刮削 / 去重交互对照：
+
+| 交互 | Flutter 版 | 原生版 |
+|---|---|---|
+| 入口 | 短片 / 演员 / 工作室详情按钮；设置 → 去重 | 同位置；短片详情工具栏 + 演员 / 工作室详情工具栏；设置 → 媒体库工具 |
+| 刮削方式 | 片段 / 名称 / URL（工作室仅名称） | 同；工作室固定名称模式 |
+| 刮削源 | 本地刮削器 + Stash-box 列表 | 同；Stash-box 用 `stash_box_index`（endpoint resolver 未实现） |
+| 演员片段 | 先取本地演员拼 `performer_input` | 同（`performer_id` 会 not implemented） |
+| 预览 | 字段行 + 封面 + 应用图片开关 | 同字段、同开关 |
+| 写回短片 | 空字段不写、标签并集、默认保留本地工作室 | 同；`cover_image` 由图片下载转 base64 |
+| 写回演员 | 保留本地名字、别名拆 `alias_list`、标签并集 | 同；重名时跳过 name 并提示 |
+| 去重 | 距离 0/8/16/24 + 时长差 5/15/30/60 | 同；组内单选保留项后合并 |
+| 删除短片 | 二次确认、只删库记录 | 同；`delete_file` / `delete_generated` 均为 false |
+
+M4 与 Flutter 的有意差异：
+
+1. **图片预览**：原生版用 `AsyncImage` 直接拉外部图片；Stash 库内图片仍走带 ApiKey 的 `RemoteImage`。
+2. **去重搜索**：与 Flutter 一样不自动执行，必须点「查找重复短片」，避免打开页面就打服务端。
+3. **合并确认**：文案与 Flutter 一致，但用系统 Alert；合并成功后自动重新搜索。
+4. **错误文案**：404 / not implemented / 超时 / `scraper ... failed to load URL` 都转成中文提示。
+
+M4 验收（真机，逐条对照 Flutter 版）：
+
+1. 演员 / 工作室 / 短片详情的刮削按钮都能打开对应模式的刮削页；
+2. 片段模式能列出支持 `FRAGMENT` 的本地刮削器，名称模式能列出 Stash-box 与 `NAME` 刮削器；
+3. 刮削结果可预览，字段顺序与 Flutter 版一致；应用图片开关生效；
+4. 写回短片：已有工作室保留、标签并集、演员按名复用或新建；
+5. 写回演员：本地名字不被覆盖、别名拆数组、重名时跳过 name；
+6. 刮削失败提示可读（404 / not implemented / 超时）；
+7. 短片详情「合并短片」能搜索、多选并合并；
+8. 设置 → 媒体库工具 → 去重能查出分组、选保留项、合并后重新搜索；删除只影响库记录。
 
 ## 在 Mac 上首次编译
 
@@ -240,4 +289,4 @@ M2 验收（真机，逐条对照 Flutter 版）：
 
 ## 本轮之后的第一步
 
-M3 已把资料库四个子页与演员合并接上，下一步按 FEATURE_MAP 进 M4：刮削（片段 / 名称 / URL + Stash-box）、批量识别、短片与演员合并、去重。数据层还缺 `ScrapeSingleScene` / `ScrapePerformer` / `ScrapeStudio` / `ListScrapers` / `FindDuplicateScenes` / `SceneMerge` / `DestroyScene` 等方法。同时建议在真机把 M2 / M3 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。
+M4 已把刮削（片段 / 名称 / URL + Stash-box）、短片合并与去重接上。下一步按 FEATURE_MAP 进 M5：任务队列、扫描、生成封面与全量生成、插件页、刮削器包页；批量识别（`Features/Identify`）仍待做。数据层还缺 `InstalledPkgs` / `AvailablePkgs` / `InstallPkgs` 与 REST 任务接口。同时建议在真机把 M2–M4 的验收跑一遍——项目里所有 Swift 代码都还没经过编译器。

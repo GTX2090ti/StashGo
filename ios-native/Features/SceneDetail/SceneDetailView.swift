@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 短片详情：封面、基本信息、工作室、演员、链接、文件、标签、简介。
-/// M2 只接入编辑 / 收藏 / 已看 / 复制路径 / 默认文件；削刮、合并、清除在 M4。
+/// M4 起工具栏提供削刮与合并入口。
 struct SceneDetailView: View {
     let sceneID: String
     var onChanged: () -> Void = {}
@@ -10,6 +10,8 @@ struct SceneDetailView: View {
     @Environment(AppSession.self) private var session
     @State private var model: SceneDetailModel?
     @State private var showResetConfirm = false
+    @State private var showScrape = false
+    @State private var showMerge = false
 
     var body: some View {
         Group {
@@ -50,7 +52,51 @@ struct SceneDetailView: View {
         }
         .navigationTitle(model.scene?.title ?? "短片详情")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if model.scene != nil {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showScrape = true
+                    } label: {
+                        Image(systemName: "wand.and.stars")
+                    }
+                    .accessibilityLabel("削刮")
+
+                    Button {
+                        showMerge = true
+                    } label: {
+                        Image(systemName: "arrow.triangle.merge")
+                    }
+                    .accessibilityLabel("合并短片")
+                }
+            }
+        }
         .toast($model.toastMessage, isError: model.toastIsError)
+        .sheet(isPresented: $showScrape) {
+            if let scene = model.scene {
+                ScrapeView(
+                    kind: .scene,
+                    targetID: scene.id,
+                    targetTitle: scene.displayTitle
+                ) { message in
+                    Task { await model.load() }
+                    onChanged()
+                    model.showToast(message)
+                }
+            }
+        }
+        .sheet(isPresented: $showMerge) {
+            if let scene = model.scene {
+                SceneMergeView(
+                    targetID: scene.id,
+                    targetTitle: scene.displayTitle
+                ) { message in
+                    Task { await model.load() }
+                    onChanged()
+                    model.showToast(message)
+                }
+            }
+        }
         .confirmationDialog("重置已看", isPresented: $showResetConfirm, titleVisibility: .visible) {
             Button("重置", role: .destructive) {
                 Task {

@@ -16,6 +16,7 @@ struct PerformerDetailView: View {
     @State private var model: LibraryDetailModel<Performer>?
     @State private var showAllAliases = false
     @State private var showDeleteConfirm = false
+    @State private var showScrape = false
     @State private var didAppear = false
 
     var body: some View {
@@ -77,6 +78,13 @@ struct PerformerDetailView: View {
             if let performer = model.item {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
+                        showScrape = true
+                    } label: {
+                        Image(systemName: "wand.and.stars")
+                    }
+                    .accessibilityLabel("削刮演员")
+
+                    Button {
                         Task { await model.toggleFavorite() }
                     } label: {
                         Image(systemName: model.isFavorite ? "star.fill" : "star")
@@ -111,6 +119,19 @@ struct PerformerDetailView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("确定删除「\(model.item?.name ?? "此演员")」吗？\n该演员不会从已有短片中移除，但演员档案会被永久删除。")
+        }
+        .sheet(isPresented: $showScrape) {
+            if let performer = model.item {
+                ScrapeView(
+                    kind: .performer,
+                    targetID: performer.id,
+                    targetTitle: performer.name
+                ) { message in
+                    Task { await model.load() }
+                    onChanged()
+                    model.showToast(message)
+                }
+            }
         }
         .toast($model.toastMessage, isError: model.toastIsError)
     }

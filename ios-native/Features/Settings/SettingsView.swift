@@ -96,6 +96,16 @@ struct SettingsView: View {
             }
 
             Section {
+                NavigationLink("重复短片去重") {
+                    DuplicatesView()
+                }
+            } header: {
+                Text("媒体库工具")
+            } footer: {
+                Text("按 phash 距离与时长差查找疑似重复短片，组内保留一个并合并其余；合并后源条目从库中移除。")
+            }
+
+            Section {
                 NavigationLink("连接诊断") {
                     DiagnosticsView()
                 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 工作室详情：图标 + 短片数 / 评分 + 上级 / 子工作室 + 相关短片。
-/// 工具栏提供编辑 / 收藏 / 删除（削刮在 M4 接入）。
+/// 工具栏提供削刮 / 编辑 / 收藏 / 删除。
 struct StudioDetailView: View {
     let studioID: String
     var onChanged: () -> Void = {}
@@ -12,6 +12,7 @@ struct StudioDetailView: View {
 
     @State private var model: LibraryDetailModel<Studio>?
     @State private var showDeleteConfirm = false
+    @State private var showScrape = false
     @State private var didAppear = false
 
     var body: some View {
@@ -71,6 +72,13 @@ struct StudioDetailView: View {
         .toolbar {
             if model.item != nil {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showScrape = true
+                    } label: {
+                        Image(systemName: "wand.and.stars")
+                    }
+                    .accessibilityLabel("削刮工作室")
+
                     NavigationLink(value: LibraryRoute.studioEdit(studioID)) {
                         Image(systemName: "square.and.pencil")
                     }
@@ -104,6 +112,19 @@ struct StudioDetailView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("确定删除「\(model.item?.name ?? "此工作室")」吗？\n已有短片不会受影响，但工作室档案会被永久删除。")
+        }
+        .sheet(isPresented: $showScrape) {
+            if let studio = model.item {
+                ScrapeView(
+                    kind: .studio,
+                    targetID: studio.id,
+                    targetTitle: studio.name
+                ) { message in
+                    Task { await model.load() }
+                    onChanged()
+                    model.showToast(message)
+                }
+            }
         }
         .toast($model.toastMessage, isError: model.toastIsError)
     }

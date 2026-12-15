@@ -14,20 +14,22 @@
 | 模型 | 17 个类 | `Domain` 17 个 `struct` |
 | 文案 | 695 条 × 3 语言 | String Catalog 同步，按里程碑补 |
 
-## 本轮（M3）进度
+## 本轮（M4）进度
 
 **状态口径**：`已实现` = 代码已落地；`已验证` = 真机跑通。当前环境没有 macOS / Xcode，所有条目都停在「已实现（未编译）」，**没有任何一项可标 `已验证`**。
 
 | 类别 | 已实现（未编译） | 仍为未开始 |
 |---|---|---|
-| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindPerformer`、`FindStudios`、`FindStudio`、`FindStudioByName`、`FindTags`、`FindTag`、`FindTagByName`、`FindGroups`、`FindGroup`、`SceneGroups` | 去重、刮削、任务、插件、包 |
-| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`CreateTag`、`CreateStudio`、`UpdateStudio`、`DestroyStudio`、`CreatePerformer`、`UpdatePerformer`、`DestroyPerformer`、`PerformerMerge`、`GroupCreate`、`GroupUpdate` | 刮削写回、短片合并 / 删除、装包 |
-| 页面 | 登录、短片列表、筛选面板、短片详情、短片编辑、资料库四子页（标签 / 演员 / 工作室 / 集合）、演员 / 工作室 / 集合表单、演员合并、设置、诊断、后台任务列表 | 收藏（演员 / 工作室子页）、刮削、识别、短片合并、去重、统计、任务、插件、锁屏 |
-| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样、对象类型 introspection 裁剪 | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
+| 查询 | `FindScenes`、`FindScene`、`SearchIds`、`FindPerformers`、`FindPerformer`、`FindStudios`、`FindStudio`、`FindStudioByName`、`FindTags`、`FindTag`、`FindTagByName`、`FindGroups`、`FindGroup`、`SceneGroups`、`FindDuplicateScenes`、`ScrapeSingleScene`、`ScrapeSceneURL`、`ScrapeSinglePerformer`、`ScrapePerformerURL`、`ScrapeSingleStudio`、`ListScrapers` | 任务、插件、包 |
+| 变更 | `UpdateScene`、`BulkSceneUpdate`、`SceneAddPlay`、`SceneResetPlayCount`、`SceneMerge`、`DestroyScene`、`CreateTag`、`CreateStudio`、`UpdateStudio`、`DestroyStudio`、`CreatePerformer`、`UpdatePerformer`、`DestroyPerformer`、`PerformerMerge`、`GroupCreate`、`GroupUpdate` | 装包 |
+| 页面 | 登录、短片列表、筛选面板、短片详情（含刮削 / 合并入口）、短片编辑、资料库四子页（标签 / 演员 / 工作室 / 集合）、演员 / 工作室 / 集合表单、演员合并、演员 / 工作室刮削入口、刮削页（片段 / 名称 / URL）、短片合并页、去重页、设置、诊断、后台任务列表 | 收藏（演员 / 工作室子页）、批量识别、统计、任务、插件、锁屏 |
+| 基础设施 | 错误映射（含 not implemented）、换槽条件收敛、合并搜索 + 并集 count、筛选选项单飞缓存、批量任务中心（100 分块 / 4 路逐条 / 连续 3 次中止）、鉴权图片 + 降采样、对象类型 introspection 裁剪、刮削图片下载转 base64、按名复用 / 新建演员标签工作室 | 全局 NetRouter 探测与延迟选路、String Catalog 全量、安全模式打码 |
 
 > 说明：`CreateTag` / `CreateStudio` / `GroupCreate` 属于 P1，但短片编辑页的「新建后直接选中」要用到，M2 提前落地；M3 把 `CreateStudio` / `GroupCreate` 扩展为带 `extra` 字段，供资料库新建表单使用。
 >
 > 集合没有删除入口：Flutter 版 `group_detail_page.dart` 也只有编辑，因此原生版不实现 `GroupDestroy`，避免两版行为不一致。
+>
+> M4 的刮削只调用 Stash 的 GraphQL 与外部图片 URL，客户端不实现刮削器；写回沿用 Flutter 语义：空字段不写、标签取并集、短片默认保留本地工作室、演员默认保留本地名字、演员重名时跳过 name。
 
 ## 一、GraphQL 操作 → StashAPI
 
@@ -51,13 +53,13 @@
 | `FindGroups` | `findGroups(...)` | 集合列表 | P1 |
 | `FindGroup` | `group(id:)` | 集合详情 | P1 |
 | `SceneGroups` | `sceneGroups(sceneIDs:)` | 短片所属集合 | P1 |
-| `FindDuplicateScenes` | `duplicateScenes(distance:)` | 去重（phash 距离） | P1 |
-| `ScrapeSingleScene` | `scrapeScene(fragmentID:source:)` | 片段刮削 | P1 |
-| `ScrapeSceneURL` | `scrapeScene(url:)` | URL 刮削 | P1 |
-| `ScrapeSinglePerformer` | `scrapePerformer(fragmentID:source:)` | 演员片段刮削 | P1 |
-| `ScrapePerformerURL` | `scrapePerformer(url:)` | 演员 URL 刮削 | P1 |
-| `ScrapeSingleStudio` | `scrapeStudio(fragmentID:source:)` | 工作室刮削 | P1 |
-| `ListScrapers` | `scrapers()` | 已装刮削器 + box 列表 | P1 |
+| `FindDuplicateScenes` | `findDuplicateScenes(distance:durationDiff:)` | 去重（phash 距离 + 时长差） | P1 |
+| `ScrapeSingleScene` | `scrapeSceneFragment(source:sceneID:)` / `scrapeSceneByName(source:term:)` | 短片片段 / 名称刮削 | P1 |
+| `ScrapeSceneURL` | `scrapeSceneURL(_:)` | 短片 URL 刮削 | P1 |
+| `ScrapeSinglePerformer` | `scrapePerformerFragment(source:performerInput:)` / `scrapePerformerByName(source:term:)` | 演员片段 / 名称刮削 | P1 |
+| `ScrapePerformerURL` | `scrapePerformerURL(_:)` | 演员 URL 刮削 | P1 |
+| `ScrapeSingleStudio` | `scrapeStudioByName(source:term:)` | 工作室按名称刮削（Stash-box） | P1 |
+| `ListScrapers` | `scrapers(kind:)` + `stashBoxes()` | 已装刮削器 + Stash-box 列表 | P1 |
 | `InstalledPkgs` | `installedPackages()` | 刮削器包：已装 | P2 |
 | `AvailablePkgs` | `availablePackages(source:)` | 刮削器包：索引可装 | P2 |
 
@@ -69,8 +71,8 @@
 | `BulkSceneUpdate` | `bulkUpdateScenes(ids:fields:)` | 批量收藏 / 评分 / 标签 / 工作室 / 演员（每 100 个分块） | P0 |
 | `SceneAddPlay` | `addPlay(sceneID:)` | 标记已看 | P0 |
 | `SceneResetPlayCount` | `resetPlays(sceneID:)` | 清零已看次数 | P0 |
-| `SceneMerge` | `mergeScenes(destination:sources:)` | 合并短片 | P1 |
-| `DestroyScene` | `deleteScene(id:)` | 删除短片（需二次确认） | P1 |
+| `SceneMerge` | `mergeScenes(sources:destination:)` | 合并短片（播放 / O 记录一并合并） | P1 |
+| `DestroyScene` | `deleteScene(id:deleteFile:deleteGenerated:)` | 删除短片（默认不动磁盘文件） | P1 |
 | `CreatePerformer` | `createPerformer(fields:)` | 新建演员 | P1 |
 | `UpdatePerformer` | `updatePerformer(id:fields:)` | 演员编辑 | P1 |
 | `DestroyPerformer` | `deletePerformer(id:)` | 删除演员 | P1 |
@@ -138,7 +140,7 @@
 | `group_create_page.dart` | `Features/Library/GroupEditView` + `Domain/GroupDraft` | 新建集合（全字段） | P1 |
 | `scrape_page.dart` | `Features/Scrape` | 三模式刮削、预览、写回 | P1 |
 | `identify_page.dart` | `Features/Identify` | 批量识别（源 + 文件夹多选） | P1 |
-| `merge_page.dart` | `Features/Scene/SceneMerge` | 搜索并合并短片 | P1 |
+| `merge_page.dart` | `Features/SceneDetail/SceneMergeView` | 搜索并合并短片 | P1 |
 | `duplicate_page.dart` | `Features/Duplicates` | 去重列表 + 多选合并 | P1 |
 | `stats_page.dart` | `Features/Stats` | 媒体库汇总指标 | P1 |
 | `stash_tasks_page.dart` | `Features/Tasks` | 扫描 / 生成 / 清理任务进度 | P2 |
@@ -194,3 +196,18 @@
 - [ ] 多选批量收藏 / 评分 / 标签后，切到 Web UI 复核结果一致
 - [ ] 背景切到多任务界面时看不到缩略图内容（安全模式开启时）
 - [ ] 冷启动后网络超时设置仍是用户设定值（不是默认 10s/15s）
+
+## 七、M4 验收清单
+
+> 同样**待真机执行**：本轮新增的刮削 / 去重代码未在 Xcode 下编译过。
+
+- [ ] 演员详情点「削刮」：片段模式能列出本地刮削器，名称模式能列出 Stash-box 与本地刮削器，URL 模式能提交链接；
+- [ ] 工作室详情点「削刮」：只走 Stash-box 名称匹配，结果可预览并写回链接 / 图片；
+- [ ] 短片详情点「削刮」：片段 / 名称 / URL 三模式均返回候选，预览字段与 Flutter 版一致；
+- [ ] 写回短片后到 Web UI 复核：空字段未被清空，已有工作室保留，标签是并集，演员按名复用；
+- [ ] 写回演员后复核：本地名字未被覆盖，别名拆成 `alias_list`，身高 / 体重 / 从业年限写入正确；
+- [ ] 演员刮削结果与库中另一演员同名时，只写其余字段并提示「名字冲突未写入」；
+- [ ] 短片详情「合并短片」：搜索并多选源短片，合并后源条目消失、文件与播放记录归并到目标；
+- [ ] 设置 → 媒体库工具 → 去重：距离 / 时长差可切换，能查出重复组并选保留项；
+- [ ] 去重合并后重新搜索，组内只剩保留项；删除只影响库记录，磁盘文件仍在；
+- [ ] 刮削失败（404 / not implemented / 超时）显示可读中文提示，而不是原始报错。
