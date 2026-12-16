@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 短片详情：封面、基本信息、工作室、演员、链接、文件、标签、简介。
-/// 削刮入口在标题下的按钮行（与 Flutter 一致），工具栏保留生成封面与合并。
+/// 操作（编辑 / 削刮 / 生成封面 / 合并）都在标题下的按钮行，工具栏不放入口；简介默认折叠。
 struct SceneDetailView: View {
     let sceneID: String
     var onChanged: () -> Void = {}
@@ -53,26 +53,6 @@ struct SceneDetailView: View {
         }
         .navigationTitle(model.scene?.title ?? "短片详情")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if model.scene != nil {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        Task { await model.generateCover() }
-                    } label: {
-                        Image(systemName: "photo.badge.arrow.down")
-                    }
-                    .disabled(model.isBusy)
-                    .accessibilityLabel("生成封面")
-
-                    Button {
-                        showMerge = true
-                    } label: {
-                        Image(systemName: "arrow.triangle.merge")
-                    }
-                    .accessibilityLabel("合并短片")
-                }
-            }
-        }
         .toast($model.toastMessage, isError: model.toastIsError)
         .sheet(isPresented: $showScrape) {
             if let scene = model.scene {
@@ -112,6 +92,14 @@ struct SceneDetailView: View {
         }
     }
 
+    /// 标题下操作行的按钮文案：等宽、单行，四字标题也放得下。
+    private func actionLabel(_ text: String) -> some View {
+        Text(text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity)
+    }
+
     private func detail(scene: Scene, model: SceneDetailModel) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -122,23 +110,36 @@ struct SceneDetailView: View {
                         .font(.title3.weight(.bold))
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         NavigationLink {
                             SceneEditView(sceneID: scene.id) {
                                 Task { await model.load() }
                                 onChanged()
                             }
                         } label: {
-                            Label("编辑", systemImage: "square.and.pencil")
-                                .frame(maxWidth: .infinity)
+                            actionLabel("编辑")
                         }
                         .buttonStyle(.bordered)
 
                         Button {
                             showScrape = true
                         } label: {
-                            Text("削刮")
-                                .frame(maxWidth: .infinity)
+                            actionLabel("削刮")
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            Task { await model.generateCover() }
+                        } label: {
+                            actionLabel("生成封面")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(model.isBusy)
+
+                        Button {
+                            showMerge = true
+                        } label: {
+                            actionLabel("合并")
                         }
                         .buttonStyle(.bordered)
                     }
@@ -207,11 +208,13 @@ struct SceneDetailView: View {
                     }
 
                     if !scene.details.isEmpty {
-                        SectionTitle("简介")
-                        Text(scene.details)
-                            .font(.subheadline)
-                            .lineSpacing(4)
-                            .textSelection(.enabled)
+                        FoldSection("简介") {
+                            Text(scene.details)
+                                .font(.subheadline)
+                                .lineSpacing(4)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
