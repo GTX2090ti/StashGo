@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// 演员详情：头像 + 六组折叠信息 + 相关短片，工具栏提供收藏 / 合并 / 删除。
+/// 编辑 / 削刮按钮在标题下的按钮行（与 Flutter 一致）。
 ///
 /// 折叠分组与 Flutter 的 `performer_detail_page.dart` 一致：
 /// 基本信息（常开）、身体数据、职业生涯、链接、标签、档案（简介 + 统计）。
@@ -79,13 +80,6 @@ struct PerformerDetailView: View {
             if let performer = model.item {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
-                        showScrape = true
-                    } label: {
-                        Image(systemName: "wand.and.stars")
-                    }
-                    .accessibilityLabel("削刮演员")
-
-                    Button {
                         Task { await model.toggleFavorite() }
                     } label: {
                         Image(systemName: model.isFavorite ? "star.fill" : "star")
@@ -160,11 +154,21 @@ struct PerformerDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
 
-                NavigationLink(value: LibraryRoute.performerEdit(performerID)) {
-                    Label("编辑", systemImage: "square.and.pencil")
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 8) {
+                    NavigationLink(value: LibraryRoute.performerEdit(performerID)) {
+                        Label("编辑", systemImage: "square.and.pencil")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button {
+                        showScrape = true
+                    } label: {
+                        Text("削刮")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
                 .font(.subheadline)
                 .padding(.top, 10)
 

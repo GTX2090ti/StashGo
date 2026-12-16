@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 短片详情：封面、基本信息、工作室、演员、链接、文件、标签、简介。
-/// M4 起工具栏提供削刮与合并入口。
+/// 削刮入口在标题下的按钮行（与 Flutter 一致），工具栏保留生成封面与合并。
 struct SceneDetailView: View {
     let sceneID: String
     var onChanged: () -> Void = {}
@@ -63,13 +63,6 @@ struct SceneDetailView: View {
                     }
                     .disabled(model.isBusy)
                     .accessibilityLabel("生成封面")
-
-                    Button {
-                        showScrape = true
-                    } label: {
-                        Image(systemName: "wand.and.stars")
-                    }
-                    .accessibilityLabel("削刮")
 
                     Button {
                         showMerge = true
@@ -137,6 +130,14 @@ struct SceneDetailView: View {
                             }
                         } label: {
                             Label("编辑", systemImage: "square.and.pencil")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            showScrape = true
+                        } label: {
+                            Text("削刮")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)

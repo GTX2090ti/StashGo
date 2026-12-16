@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 工作室详情：图标 + 短片数 / 评分 + 上级 / 子工作室 + 相关短片。
-/// 工具栏提供削刮 / 编辑 / 收藏 / 删除。
+/// 工具栏提供编辑 / 收藏 / 删除；削刮入口在子工作室下方（与 Flutter 一致）。
 struct StudioDetailView: View {
     let studioID: String
     var onChanged: () -> Void = {}
@@ -73,13 +73,6 @@ struct StudioDetailView: View {
         .toolbar {
             if model.item != nil {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showScrape = true
-                    } label: {
-                        Image(systemName: "wand.and.stars")
-                    }
-                    .accessibilityLabel("削刮工作室")
-
                     NavigationLink(value: LibraryRoute.studioEdit(studioID)) {
                         Image(systemName: "square.and.pencil")
                     }
@@ -211,6 +204,15 @@ struct StudioDetailView: View {
                         .buttonStyle(.plain)
                     }
                 }
+
+                Button {
+                    showScrape = true
+                } label: {
+                    Label(L10n.t("削刮（Stash-box）", settings.language), systemImage: "sparkle.magnifyingglass")
+                }
+                .buttonStyle(.bordered)
+                .font(.subheadline)
+                .padding(.top, 8)
 
                 EntityScenesView(
                     sceneFilter: [
