@@ -36,8 +36,8 @@ struct L10nTests {
     func catalogCoversFlutterStrings() {
         // 695 条 Flutter 文案 + 49 条原生独有（锁屏 / 隐私 / 日志 / 性能）
         #expect(L10n.stringCount >= 695)
-        // Flutter 里高频且结构复杂的几条必须在表里
-        for key in ["保存失败：{error}", "· 不可达", "已标记已看（{count} 次）", "Stash-box（用当前演员名字搜索）"] {
+        // Flutter 里高频且结构复杂的几条必须在表里（键与 Flutter 原文逐字一致）
+        for key in ["保存失败：{error}", " · 不可达", "已标记已看（{count} 次）", "Stash-box（用当前演员名字搜索）"] {
             #expect(L10n.t(key, .en) != key, "missing en translation for \(key)")
             #expect(L10n.t(key, .ja) != key, "missing ja translation for \(key)")
         }
@@ -66,8 +66,9 @@ struct L10nTests {
         #expect(L10n.languageName(.en, preference: .zh) == "English")
         #expect(L10n.languageName(.ja, preference: .en) == "日本語")
         #expect(L10n.languageName(.system, preference: .zh) == "跟随系统")
-        #expect(L10n.languageName(.system, preference: .en) == "System")
-        #expect(L10n.languageName(.system, preference: .ja) == "システム")
+        // 与 Flutter translations_en / translations_ja 的「跟随系统」逐字一致
+        #expect(L10n.languageName(.system, preference: .en) == "Follow system")
+        #expect(L10n.languageName(.system, preference: .ja) == "システムに従う")
     }
 
     @Test("语言偏好值是稳定的 rawValue，便于两版共用 UserDefaults")

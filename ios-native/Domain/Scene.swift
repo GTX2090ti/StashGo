@@ -32,7 +32,9 @@ struct Scene: Identifiable, Decodable, Sendable, Equatable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, details, date, rating100, oCounter, playCount
+        case id, title, details, date, rating100
+        case oCounter = "o_counter"
+        case playCount = "play_count"
         case createdAt = "created_at"
         case duration, organized, urls, studio, performers, tags, paths, files, captions
         case cover = "cover_image"

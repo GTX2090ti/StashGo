@@ -105,18 +105,18 @@ struct SceneDecodingTests {
 
     @Test("演员年龄：生日未到减一，只到年份时不做修正")
     func performerAge() {
-        #expect(PartialDate.ageText(birth: "1990-05-10", reference: "2024-05-09") == "33 岁")
-        #expect(PartialDate.ageText(birth: "1990-05-10", reference: "2024-05-10") == "34 岁")
-        #expect(PartialDate.ageText(birth: "1990", reference: "2024") == "34 岁")
+        #expect(PartialDate.ageText(birth: "1990-05-10", reference: "2024-05-09", language: .zh) == "33 岁")
+        #expect(PartialDate.ageText(birth: "1990-05-10", reference: "2024-05-10", language: .zh) == "34 岁")
+        #expect(PartialDate.ageText(birth: "1990", reference: "2024", language: .zh) == "34 岁")
         // 打码年份（19XX）无法定位，直接不显示。
-        #expect(PartialDate.ageText(birth: "199X", reference: "2024").isEmpty)
+        #expect(PartialDate.ageText(birth: "199X", reference: "2024", language: .zh).isEmpty)
     }
 
     @Test("已故演员的年龄算到去世日期并标注")
     func deceasedAge() {
         let performer = decodePerformer(#"{"id":"p","name":"A","birthdate":"1980-01-01","death_date":"2020-01-01"}"#)
-        #expect(performer.ageText == "40 岁（去世时）")
-        #expect(performer.ageAt(sceneDate: "2010-01-01") == "30 岁")
+        #expect(performer.localizedAgeText(language: .zh) == "40 岁（去世时）")
+        #expect(performer.ageAt(sceneDate: "2010-01-01", language: .zh) == "30 岁")
     }
 
     private func decodePerformer(_ json: String) -> Performer {

@@ -202,21 +202,29 @@ struct Performer: Identifiable, Decodable, Sendable, Equatable, Hashable {
     }
 
     /// 年龄：Stash 无此字段，按出生日期推算；已故则算到去世日期。
-    var ageText: String {
+    var ageText: String { localizedAgeText(language: L10n.current) }
+
+    /// 显式语言版本：导出与测试用，避免依赖全局 `L10n.current`。
+    func localizedAgeText(language: AppLanguage) -> String {
         let isDead = PartialDate.parse(deathDate) != nil
-        let text = PartialDate.ageText(birth: birthdate, reference: isDead ? deathDate : "")
+        let text = PartialDate.ageText(
+            birth: birthdate,
+            reference: isDead ? deathDate : "",
+            language: language
+        )
         if text.isEmpty { return "" }
-        return isDead ? L10n.t("{t}（去世时）", ["t": text]) : text
+        return isDead ? L10n.t("{t}（去世时）", language, ["t": text]) : text
     }
 
     /// 拍摄时年龄：按短片拍摄日期推算；短片没填日期就退到去世日期，都没有则按当前日期。
-    func ageAt(sceneDate: String) -> String {
+    func ageAt(sceneDate: String, language: AppLanguage = L10n.current) -> String {
         if PartialDate.parse(sceneDate) != nil {
-            return PartialDate.ageText(birth: birthdate, reference: sceneDate)
+            return PartialDate.ageText(birth: birthdate, reference: sceneDate, language: language)
         }
         return PartialDate.ageText(
             birth: birthdate,
-            reference: PartialDate.parse(deathDate) != nil ? deathDate : ""
+            reference: PartialDate.parse(deathDate) != nil ? deathDate : "",
+            language: language
         )
     }
 }
@@ -314,7 +322,11 @@ enum PartialDate {
     }
 
     /// 出生与参照两端都精确到日才做「生日未到」的减一修正，否则只取年份差。
-    static func ageText(birth: String, reference: String) -> String {
+    static func ageText(
+        birth: String,
+        reference: String,
+        language: AppLanguage = L10n.current
+    ) -> String {
         guard let b = parse(birth) else { return "" }
         let r = parse(reference)
         let referenceYear = r?.year ?? Calendar.current.component(.year, from: .now)
@@ -322,6 +334,6 @@ enum PartialDate {
         if let r, let rm = r.month, let rd = r.day, let bm = b.month, let bd = b.day {
             if rm < bm || (rm == bm && rd < bd) { age -= 1 }
         }
-        return age < 0 ? "" : L10n.t("{age} 岁", ["age": age])
+        return age < 0 ? "" : L10n.t("{age} 岁", language, ["age": age])
     }
 }

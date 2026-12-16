@@ -37,8 +37,10 @@ final class IdentifyModel {
 
     // MARK: - 派生
 
+    /// 以实际产出的来源为准：未加载的刮削器 id 即使被勾选也不会进入 `sources`，
+    /// 不能让「幽灵选中」把校验骗过去。
     var hasSource: Bool {
-        !selectedScraperIDs.isEmpty || !selectedBoxEndpoints.isEmpty
+        !sources.isEmpty
     }
 
     var hasAnySource: Bool {

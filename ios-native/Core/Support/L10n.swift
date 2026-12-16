@@ -22,7 +22,9 @@ enum L10n {
         case .ja: return "ja"
         case .system:
             let code = deviceLanguageCode.lowercased()
-            return (code == "zh" || code == "ja") ? code : "en"
+            if code.hasPrefix("zh") { return "zh" }
+            if code.hasPrefix("ja") { return "ja" }
+            return "en"
         }
     }
 
