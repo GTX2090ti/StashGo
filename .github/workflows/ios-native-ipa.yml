@@ -1,0 +1,169 @@
+name: Build unsigned IPA (ios-native)
+
+# 只处理 ios-native/ 的 SwiftUI 原生版：XcodeGen 生成工程 → xcodebuild archive →
+# 未签名 IPA（不申请任何证书 / 描述文件）。Flutter 版仍由 ios-ipa.yml 负责，两者互不影响。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release 标签名（例如 v0.1.0）。留空则只产出 artifact，不创建 Release。'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  APP_NAME: StashGo
+  SCHEME: StashGo
+  PROJECT_DIR: ios-native
+  ARCHIVE_PATH: build/StashGo.xcarchive
+
+jobs:
+  build-ipa:
+    # iOS 26 SDK 是硬要求（project.yml 的 deploymentTarget 就是 26.0）。
+    # macos-26 镜像自带 Xcode 26；若该镜像下线，换成当时最新的 macos-* 镜像即可，
+    # 下一步的 SDK 版本校验会在 Xcode < 26 时直接失败并说明原因。
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验 Xcode 与 iOS SDK 版本
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iphoneos SDK: $sdk_version"
+          if [ "${sdk_version%%.*}" -lt 26 ]; then
+            echo "::error::需要 iOS 26+ SDK，当前为 $sdk_version（请换到带 Xcode 26 的 runner 镜像）"
+            exit 1
+          fi
+
+      - name: 解析 tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ] && [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          fi
+          if [ -n "$tag" ] && ! echo "$tag" | grep -Eq '^[A-Za-z0-9._-]+$'; then
+            echo "::error::tag 只允许字母、数字、点、下划线和连字符：$tag"
+            exit 1
+          fi
+          if [ -n "$tag" ]; then
+            label="$tag"
+          else
+            label="sha-${SHA:0:7}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag label=$label"
+
+      - name: 安装 XcodeGen
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: 生成工程
+        working-directory: ios-native
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          test -d StashGo.xcodeproj
+
+      - name: Archive（未签名）
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project "$PROJECT_DIR/StashGo.xcodeproj" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 打包未签名 IPA
+        id: package
+        env:
+          LABEL: ${{ steps.meta.outputs.label }}
+        run: |
+          set -euo pipefail
+          app="$ARCHIVE_PATH/Products/Applications/$APP_NAME.app"
+          if [ ! -d "$app" ]; then
+            echo "::error::归档里没有 $app"
+            ls -R "$ARCHIVE_PATH/Products" || true
+            exit 1
+          fi
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$app" "build/Payload/$APP_NAME.app"
+          ipa="build/$APP_NAME-$LABEL.ipa"
+          ditto -c -k --sequesterRsrc --keepParent build/Payload "$ipa"
+          ls -lh "$ipa"
+          echo "ipa=$ipa" >> "$GITHUB_OUTPUT"
+
+      - name: 校验包内结构（Payload/StashGo.app）
+        env:
+          IPA: ${{ steps.package.outputs.ipa }}
+        run: |
+          set -euo pipefail
+          entries="$(unzip -Z1 "$IPA")"
+          echo "$entries" | head -n 20
+          roots="$(echo "$entries" | cut -d/ -f1 | sort -u)"
+          if [ "$roots" != "Payload" ]; then
+            echo "::error::IPA 根目录应只有 Payload，实际为：$roots"
+            exit 1
+          fi
+          echo "$entries" | grep -qx "Payload/$APP_NAME.app/Info.plist"
+          echo "$entries" | grep -qx "Payload/$APP_NAME.app/$APP_NAME"
+          echo "OK: Payload/$APP_NAME.app"
+
+      - name: 上传 artifact
+        if: always() && steps.package.outputs.ipa != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ steps.meta.outputs.label }}-unsigned
+          path: ${{ steps.package.outputs.ipa }}
+          if-no-files-found: error
+
+      - name: 发布到 GitHub Release
+        # 只有带 tag（push v* 或手动填了 tag）才发 Release，其他情况只留 artifact
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IPA: ${{ steps.package.outputs.ipa }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          notes="$(mktemp)"
+          {
+            echo "ios-native/ 的 SwiftUI 原生版未签名 IPA（包内为 Payload/$APP_NAME.app）。"
+            echo
+            echo "- **未签名**：不含任何证书与描述文件，不能直接安装。请用 AltStore / Sideloadly 等工具自签后侧载。"
+            echo "- 免费 Apple ID 签名的描述文件 7 天过期，付费开发者账号为 1 年。"
+            echo "- 构建提交：$SHA"
+          } > "$notes"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+            echo "已更新已有 Release：$TAG"
+          elif git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" "$IPA" --title "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" "$IPA" --target "$SHA" --title "$TAG" --notes-file "$notes"
+          fi
