@@ -86,4 +86,4 @@ workflows:
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO
     artifacts:
-      - ios-native/build/TestResults.xcresult
+      - ios-native/build/*.xcresult
