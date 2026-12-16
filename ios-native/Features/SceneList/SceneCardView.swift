@@ -5,11 +5,17 @@ import SwiftUI
 ///
 /// 视觉按 iOS 习惯重做（系统卡片、圆角、材质角标），字段与 Flutter 的
 /// `SceneListCard` 一致，保证同屏对照时看到的是同一批信息。
-struct SceneCardView: View {
+struct SceneCardView: View, Equatable {
     let scene: Scene
     var isSelecting = false
     var isSelected = false
     let onTap: () -> Void
+
+    /// 只比较渲染数据：`onTap` 每次 body 求值都会捕获新的闭包，把它算进相等
+    /// 会让「刷新 / 翻页 / 勾选」时所有可见卡片一起重算（每张都带 GeometryReader 与图片）。
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.scene == rhs.scene && lhs.isSelecting == rhs.isSelecting && lhs.isSelected == rhs.isSelected
+    }
 
     @Environment(SettingsStore.self) private var settings
 

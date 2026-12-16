@@ -31,6 +31,10 @@ final class SceneListModel {
     private(set) var hasMore = true
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
+    /// 下拉刷新 / 静默刷新进行中：与 `isLoading` / `isLoadingMore` 互斥，避免同一屏叠两套请求。
+    private(set) var isRefreshing = false
+    /// 重载代次：`loadMore` 落地前比对，丢弃「重载前发出、重载后才回来」的旧追加。
+    private var generation = 0
     private(set) var errorMessage = ""
 
     var query = ""
@@ -99,9 +103,10 @@ final class SceneListModel {
 
     /// 排序 / 筛选 / 搜索变化后的重载：清空列表并回到顶部（与 Flutter 一致）。
     func reload() async {
-        guard !isLoading else { return }
+        guard !isLoading, !isRefreshing else { return }
         isLoading = true
         defer { isLoading = false }
+        generation += 1
         do {
             let result = try await fetchPage(1)
             items = result.items
@@ -122,12 +127,15 @@ final class SceneListModel {
     }
 
     func loadMore() async {
-        guard !isLoadingMore, !isLoading, hasMore else { return }
+        guard !isLoadingMore, !isLoading, !isRefreshing, hasMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
+        let token = generation
         let next = page + 1
         do {
             let result = try await fetchPage(next)
+            // 请求期间发生过重载 / 下拉刷新：这一页属于旧列表，直接丢弃。
+            guard token == generation else { return }
             let known = Set(items.map(\.id))
             items.append(contentsOf: result.items.filter { !known.contains($0.id) })
             total = result.count
@@ -135,6 +143,7 @@ final class SceneListModel {
             hasMore = items.count < total
             errorMessage = ""
         } catch {
+            guard token == generation else { return }
             errorMessage = Self.message(for: error)
         }
     }
@@ -146,9 +155,52 @@ final class SceneListModel {
         Task { [weak self] in await self?.loadMore() }
     }
 
+    /// 下拉刷新：**只重取首屏并原地替换**，已加载的后续页与滚动位置都保留。
+    ///
+    /// 与 `reload()` 的分工：
+    /// - `reload()` 用于排序 / 筛选 / 搜索变化，清空后重建，并自增 `reloadToken` 回到顶部；
+    /// - 这里**不清空 `items`、不自增 `reloadToken`**，失败也不清空，
+    ///   `ForEach` 的 id 绝大多数不变，卡片是被复用更新而不是整屏新建。
+    func pullToRefresh() async {
+        guard !isLoading, !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        generation += 1
+        let token = generation
+        // 用户主动下拉：先丢掉合并搜索的 60 秒缓存，否则「刷新」会拿回同一份旧结果。
+        await search.invalidate()
+        do {
+            let result = try await fetchPage(1)
+            guard token == generation else { return }
+            let freshIDs = Set(result.items.map(\.id))
+            // 首屏之后已加载的部分原样保留，避免为了刷新第一屏把整屏卡片和图片状态丢掉；
+            // 尾页可能因为服务端总数变小而失效，按新总数截断。
+            let tailLimit = max(0, result.count - result.items.count)
+            let tail = items
+                .dropFirst(min(items.count, Self.perPage))
+                .filter { !freshIDs.contains($0.id) }
+                .prefix(tailLimit)
+            items = result.items + tail
+            total = result.count
+            // 用整除而不是向上取整：让下一页与已有内容重叠，重复项会被 loadMore 去重，
+            // 避免尾页被截断后跳过若干条。
+            page = max(1, items.count / Self.perPage)
+            hasMore = items.count < total
+            errorMessage = ""
+            // 只刷新了首屏，不动 `hasPendingRefresh`：详情页改过后面几页仍需一次整段静默刷新。
+        } catch {
+            // 刷新失败保留旧内容，只提示：下拉一次不该把整屏清空。
+            guard token == generation else { return }
+            showToast(Self.message(for: error), isError: true)
+        }
+    }
+
     /// 静默刷新：**保留已加载的条数与滚动位置**，详情 / 编辑写回后调用。
     func refreshKeepingPosition() async {
-        guard !isLoading, !isLoadingMore else { return }
+        guard !isLoading, !isLoadingMore, !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        generation += 1
         let coveredPages = max(1, Int(ceil(Double(items.count) / Double(Self.perPage))))
         var merged: [Scene] = []
         var newTotal = total
@@ -165,7 +217,8 @@ final class SceneListModel {
             hasMore = items.count < total
             errorMessage = ""
             hasPendingRefresh = false
-            await search.invalidate()
+            // 不在这里 invalidate：刚取到的这几页已经写进合并搜索缓存，
+            // 清掉会让下一次 loadMore 把同样的请求再发一遍。
         } catch {
             // 静默刷新失败不打断阅读，保留旧列表。
         }

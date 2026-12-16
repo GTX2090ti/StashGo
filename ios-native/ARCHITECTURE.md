@@ -123,7 +123,10 @@ final class BatchTaskCenter {
 
 - 双排横版卡片：`LazyVGrid`（自适应列数，手机 2 列、iPad 按宽度最多 6 列）。
 - 无限滚动：最后 5 个元素出现时预取下一页。
-- **返回保持位置**靠「不清空 `items` + `scrollPosition(id:)`」实现：详情 / 编辑写回后只按已加载页数做静默刷新，元素 id 基本不变，滚动位置自然保持；只有排序 / 筛选 / 搜索变化才回到顶部。Flutter 版因为刷新时清空列表，两次修复才稳住这个行为。
+- **返回保持位置**靠「不清空 `items`」实现：详情 / 编辑写回后只按已加载页数做静默刷新，元素 id 基本不变，滚动位置自然保持；只有排序 / 筛选 / 搜索变化才自增 `reloadToken`，由 `ScrollViewReader` 回到顶部。Flutter 版因为刷新时清空列表，两次修复才稳住这个行为。
+- **不要用 `.scrollPosition(id:)` 跟踪列表位置**：它在拖动 / 回弹期间每帧回写 `@State`，会让整页 body（含 toolbar 与全部卡片）跟着重算，表现成列表手势发涩。回到顶部用「静态锚点 + `ScrollViewReader.scrollTo`」。
+- 下拉刷新：`.refreshable` → `SceneListModel.pullToRefresh()`，只重取首屏并原地替换（保留后续已加载页、不动 `reloadToken`），失败保留旧列表只弹提示；`reload()` 仍只服务排序 / 筛选 / 搜索。
+- 刷新互斥：`reload` / `loadMore` / `isRefreshing` 三者互斥，并用代次号丢弃「重载前发出、重载后才回来」的旧分页结果。
 - 图片：请求带鉴权头，ImageIO 降采样到卡片实际像素，内存 LRU 上限 200 MB + `URLCache`。
 - 资料库四个子页复用同一套 `EntityListModel<Item>`（分页 / 排序 / 搜索 / 保位），详情页的相关短片由 `EntityScenesModel` 单独分页，避免把详情页整页重载。
 - 搜索：标题 / 路径 / 详情 + 演员 + 标签 + 工作室四路并行（`async let`），合并去重后按需补齐；结果按「档案 + 关键词 + 排序 + 方向 + 筛选」缓存 60 秒，任何写操作使其失效——**这是 Flutter v1.7.0 的性能核心，不要退化成串行**。

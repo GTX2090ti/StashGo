@@ -18,7 +18,6 @@ struct SceneListView: View {
     @Environment(SettingsStore.self) private var settings
     @State private var model: SceneListModel?
     @State private var path = NavigationPath()
-    @State private var topSceneID: String?
     @State private var showFilter = false
     @State private var showTasks = false
     @State private var batchSheet: BatchSheet?
@@ -32,6 +31,9 @@ struct SceneListView: View {
 
         var id: String { rawValue }
     }
+
+    /// 回到顶部用的静态锚点 id（刻意不用首张卡片的 id：懒加载下它可能还没实例化）。
+    private static let topAnchorID = "scene-list-top"
 
     var body: some View {
         Group {
@@ -64,24 +66,38 @@ struct SceneListView: View {
         NavigationStack(path: $path) {
             GeometryReader { proxy in
                 let columns = AdaptiveGrid.columns(AdaptiveGrid.columnCount(for: proxy.size.width))
-                ScrollView {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                        ForEach(model.items) { scene in
-                            card(for: scene, model: model)
-                                .onAppear { model.prefetchIfNeeded(current: scene) }
+                // 刻意不用 `.scrollPosition(id:)` 跟踪位置：拖动 / 回弹期间它每帧回写 @State，
+                // 会让整页（含 NavigationStack、toolbar、全部卡片）跟着重算，表现为下拉手势发涩。
+                // 只有「排序 / 筛选 / 搜索」重载才会显式回到顶部。
+                ScrollViewReader { scroller in
+                    ScrollView {
+                        // 静态锚点：回到顶部不依赖第一张卡片是否已实例化。
+                        Color.clear
+                            .frame(height: 0)
+                            .id(Self.topAnchorID)
+
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                            ForEach(model.items) { scene in
+                                card(for: scene, model: model)
+                                    .onAppear { model.prefetchIfNeeded(current: scene) }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 6)
+                        .padding(.bottom, 16)
+
+                        if model.isLoadingMore {
+                            ProgressView()
+                                .padding(.vertical, 18)
                         }
                     }
-                    .scrollTargetLayout()
-                    .padding(.horizontal, 12)
-                    .padding(.top, 6)
-                    .padding(.bottom, 16)
-
-                    if model.isLoadingMore {
-                        ProgressView()
-                            .padding(.vertical, 18)
+                    // 下拉刷新只替换首屏：不清空 items、不动 reloadToken，卡片复用不重建。
+                    .refreshable { await model.pullToRefresh() }
+                    .onChange(of: model.reloadToken) { _, _ in
+                        // 排序 / 筛选 / 搜索变化后回到顶部；静默刷新与下拉刷新不动 reloadToken，位置保持。
+                        scroller.scrollTo(Self.topAnchorID, anchor: .top)
                     }
                 }
-                .scrollPosition(id: $topSceneID, anchor: .top)
                 .overlay {
                     if model.items.isEmpty, !model.isLoadingMore {
                         StatusView(
@@ -115,10 +131,6 @@ struct SceneListView: View {
             }
             .onChange(of: session.batch.completedCount) { _, _ in
                 Task { await model.handleBatchCompletion() }
-            }
-            .onChange(of: model.reloadToken) { _, _ in
-                // 排序 / 筛选 / 搜索变化后回到顶部；静默刷新不动 reloadToken，位置保持。
-                topSceneID = model.items.first?.id
             }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {

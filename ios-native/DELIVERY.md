@@ -168,7 +168,7 @@
 | 项 | Flutter 版 | 原生版 | 位置 | 状态 |
 |---|---|---|---|---|
 | 编辑写回 | 「非空才提交」，清空标题/日期/工作室不生效 | 差异比较；清空会提交空串、空数组、`studio_id: null`；`tag_ids` 仍是全量替换；集合成员未读到时不提交 | `Domain/SceneEditDraft.swift:82-135` | 已实现（已编译） |
-| 返回保持位置 | 刷新时清空列表再恢复偏移 | 不提前清空 `items`，成功后再替换；`scrollPosition(id:)` 维持位置；只有排序/筛选/搜索变化才回顶 | `Features/SceneList/SceneListModel.swift:149-172`、`SceneListView.swift:83` | 已实现（已编译） |
+| 返回保持位置 | 刷新时清空列表再恢复偏移 | 不提前清空 `items`，成功后再替换；位置靠「不清空 + 元素 id 不变」自然保持，只有排序/筛选/搜索变化才用 `reloadToken` + `ScrollViewReader` 回顶（不再用每帧回写 `@State` 的 `scrollPosition(id:)`）；下拉刷新只替换首屏 | `Features/SceneList/SceneListModel.swift:158-195`、`SceneListView.swift:68-98` | 已实现（未编译，本环境无 Xcode） |
 | 标签列表 | `allTags()` 一次拉全量 + 客户端过滤 | 服务端分页 + `q` 搜索，每页 100 | `Data/StashAPI+Tags.swift:18-33` | 已实现（已编译） |
 | 集合删除 | 没有删除入口 | 同样不提供 `GroupDestroy`，只编辑 | `Features/Library/GroupDetailView.swift:4` | 已实现（已编译） |
 | 选路 | `NetHealth` 阈值 2 / 冷却 20s；**无双侧测速** | 同语义：`NetHealth` 计数 + `StashAPI` 单次换槽；无自动选路 | `Core/Network/NetHealth.swift`、`Data/StashAPI.swift:226-232` | 已实现（已编译） |
