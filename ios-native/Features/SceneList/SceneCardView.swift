@@ -5,7 +5,10 @@ import SwiftUI
 ///
 /// 视觉按 iOS 习惯重做（系统卡片、圆角、材质角标），字段与 Flutter 的
 /// `SceneListCard` 一致，保证同屏对照时看到的是同一批信息。
-struct SceneCardView: View, Equatable {
+/// SwiftUI 的 `View` 是 `@MainActor` 隔离的，类型因此被推断为主线程隔离，`Equatable`
+/// 要求的 `nonisolated ==` 无法满足；这里把一致性本身隔离到主线程（isolated conformance），
+/// `==` 保持语义不变，只在主线程（SwiftUI 求值 body 的地方）参与比较。
+struct SceneCardView: View, @MainActor Equatable {
     let scene: Scene
     var isSelecting = false
     var isSelected = false
