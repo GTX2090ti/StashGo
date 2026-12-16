@@ -37,10 +37,11 @@ final class IdentifyModel {
 
     // MARK: - 派生
 
-    /// 以实际产出的来源为准：未加载的刮削器 id 即使被勾选也不会进入 `sources`，
-    /// 不能让「幽灵选中」把校验骗过去。
+    /// 与 Flutter 的 `_hasSource` 一致：勾选集合非空即算已选来源。
+    /// 注意它与 `sources` 语义不同——后者按已加载列表过滤（同 Flutter `_buildSources`），
+    /// 未加载的 id 不会出现在请求里，但仍算「已勾选」。
     var hasSource: Bool {
-        !sources.isEmpty
+        !selectedScraperIDs.isEmpty || !selectedBoxEndpoints.isEmpty
     }
 
     var hasAnySource: Bool {

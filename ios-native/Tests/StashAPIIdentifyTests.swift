@@ -109,7 +109,7 @@ struct StashAPIIdentifyTests {
         #expect(empty.variables["paths"] == nil)
     }
 
-    @Test("来源选择：勾选可取消，未加载刮削器时只产出 Stash-box")
+    @Test("来源选择：勾选即算已选，未加载的列表不产出来源")
     @MainActor
     func sourceSelection() {
         let model = IdentifyModel(api: StashAPI(
@@ -120,11 +120,15 @@ struct StashAPIIdentifyTests {
         #expect(model.hasSource == false)
         model.toggleBox("https://box")
         model.toggleScraper("s1")
+        // 对齐 Flutter `_hasSource`：勾选集合非空即为 true。
         #expect(model.hasSource)
-        // scrapers 未加载（列表为空），所以只保留 Stash-box。
-        #expect(model.sources == [.stashBox(endpoint: "https://box")])
-        model.toggleBox("https://box")
+        // 对齐 Flutter `_buildSources`：按已加载列表过滤，列表为空时不产出任何来源。
         #expect(model.sources.isEmpty)
+        model.toggleBox("https://box")
+        // s1 仍被勾选，所以仍算已选来源。
+        #expect(model.hasSource)
+        model.toggleScraper("s1")
         #expect(model.hasSource == false)
+        #expect(model.sources.isEmpty)
     }
 }
