@@ -293,10 +293,7 @@ struct StashAPITaskTests {
                 return (200, #"{"data":{"__type":{"enumValues":[{"name":"Scraper"}]}}}"#)
             }
             if query.contains(#"__type(name: "Package")"#) {
-                return (200, #"{"data":{"__type":{"fields":[
-                  {"name":"package_id","type":{"kind":"SCALAR","name":"ID"}},
-                  {"name":"name","type":{"kind":"SCALAR","name":"String"}}
-                ]}}}"#)
+                return (200, #"{"data":{"__type":{"fields":[{"name":"package_id","type":{"kind":"SCALAR","name":"ID"}},{"name":"name","type":{"kind":"SCALAR","name":"String"}}]}}}"#)
             }
             return (200, #"{"data":{"installedPackages":[{"package_id":"tpdb","name":"TPDB","version":"1.2","sourceURL":"https://x/index.yml"}]}}"#)
         }
