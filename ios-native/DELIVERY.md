@@ -215,7 +215,7 @@
 ### 3.3 另外两个文档声明与实现的偏差（不影响交付，但验收时要知道）
 
 - **String Catalog 不在运行期生效**：全仓没有 `String(localized:)` / `NSLocalizedString`；界面文字全部走 `L10n.t` 的字典查表。catalog 会被编译进 bundle，但当前没有代码读取它。语言切换靠 `settings.language` + `RootView` 的 `.id(language)` + `L10n`，不是靠 catalog。
-- **`AppLanguage.system` 的回落**：系统语言既非中文也非日文时，`L10n.effectiveCode` 回落英文（`Core/Support/L10n.swift:15-27`），而 SwiftUI 系统控件会跟随设备语言（例如法语）。法语设备上会出现「系统控件法语 + 应用文案英语」的混排，验收时需确认是否可接受。
+- **`AppLanguage.system` 的回落（v0.1.0 已修）**：系统语言既非中文也非日文时，`L10n.effectiveCode` 回落英文；但 v0.1.0 的取值来源是 `Locale.current`（iOS 按包内 lproj 解析出的 App 语言），包内只有 en / ja 时中文设备也被解析成 `en`，界面整体英文。现已改为 `Locale.preferredLanguages.first`，中文设备解析为中文，界面 `Locale` 也跟随生效语言（`L10n.systemLocale`），规则与回落策略见 `ARCHITECTURE.md` §9。
 
 ---
 

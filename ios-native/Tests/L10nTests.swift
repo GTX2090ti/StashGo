@@ -4,15 +4,43 @@ import Testing
 
 /// M6 文案层：语言解析、查表与回退。
 struct L10nTests {
-    @Test("system 跟随设备语言，非中 / 日回落英文")
+    @Test("system 跟随设备语言，中文（含繁体）/ 日文之外回落英文")
     func effectiveCodeFollowsDevice() {
         #expect(L10n.effectiveCode(.zh, deviceLanguageCode: "en") == "zh")
         #expect(L10n.effectiveCode(.en, deviceLanguageCode: "zh") == "en")
         #expect(L10n.effectiveCode(.ja, deviceLanguageCode: "en") == "ja")
         #expect(L10n.effectiveCode(.system, deviceLanguageCode: "zh-Hans") == "zh")
+        #expect(L10n.effectiveCode(.system, deviceLanguageCode: "zh-Hans-CN") == "zh")
+        #expect(L10n.effectiveCode(.system, deviceLanguageCode: "zh-Hant-TW") == "zh")
         #expect(L10n.effectiveCode(.system, deviceLanguageCode: "ja-JP") == "ja")
-        #expect(L10n.effectiveCode(.system, deviceLanguageCode: "fr-FR") == "en")
         #expect(L10n.effectiveCode(.system, deviceLanguageCode: "en-US") == "en")
+        // 非中 / 日一律回落英文（与 Flutter 的 effectiveCode 一致，已写进 README）
+        #expect(L10n.effectiveCode(.system, deviceLanguageCode: "fr-FR") == "en")
+        #expect(L10n.effectiveCode(.system, deviceLanguageCode: "de") == "en")
+    }
+
+    /// v0.1.0 的回归：包内只有 en / ja 的 lproj 时，中文设备的 `Locale.current`
+    /// 会被 iOS 解析成 en（开发区域），旧实现据此把界面整体退回英文。
+    /// 现在必须从设备偏好列表取值，中文设备解析出中文。
+    @Test("中文设备解析出中文，不受包内 lproj 影响")
+    func chineseDeviceResolvesToChinese() {
+        #expect(!L10n.deviceLanguageCode.isEmpty)
+        #expect(L10n.effectiveCode(.system, deviceLanguageCode: L10n.deviceLanguageCode)
+                == L10n.effectiveCode(.system))
+        if L10n.deviceLanguageCode.lowercased().hasPrefix("zh") {
+            #expect(L10n.effectiveCode(.system) == "zh")
+            #expect(L10n.t("设置", .system) == "设置")
+        }
+    }
+
+    @Test("界面 Locale 与生效语言一致，system 不再直接用 Locale.current")
+    func systemLocaleMatchesEffectiveLanguage() {
+        #expect(L10n.locale(forCode: "zh").identifier.hasPrefix("zh"))
+        #expect(L10n.locale(forCode: "ja").identifier.hasPrefix("ja"))
+        #expect(L10n.locale(forCode: "en").identifier.hasPrefix("en"))
+        #expect(L10n.locale(forCode: "fr").identifier.hasPrefix("en"))
+        #expect(L10n.systemLocale.identifier
+                == L10n.locale(forCode: L10n.effectiveCode(.system)).identifier)
     }
 
     @Test("已收录文案按语言翻译，未收录原样返回中文")

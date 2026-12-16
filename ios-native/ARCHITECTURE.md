@@ -168,6 +168,7 @@ enum LibraryRoute: Hashable {
 ## 9. 本地化
 
 - 文案用中文原文作键，两份形态同源：`Resources/Localizable.xcstrings`（sourceLanguage `zh-Hans`，`en` / `ja` 全量，758 条）与 `Core/Support/L10n` 的运行期查表。页面与模型都走 `L10n.t`：视图传 `settings.language`，模型用 `L10n.current`（由 `SettingsStore` 注入）；插值文案用 `L10n.t(template, language, args)` 替换 `{key}`。未收录的键一律回落中文，不会出现空文本。
+- 默认语言：偏好初值是 `system`，按**设备偏好语言列表**（`Locale.preferredLanguages.first`）解析，不用 `Locale.current`——后者是 iOS 按包内 lproj 解析出的「App 语言」，包内缺 zh-Hans 时中文设备会被解析成 `en`（v0.1.0 整界面英文即此因）。`zh*`（含 `zh-Hant`）→ 中文、`ja*` → 日文、其余回落英文，与 Flutter 的 `effectiveCode` 一致。`project.yml` 显式声明 `CFBundleLocalizations = [zh-Hans, en, ja]` 与 `CFBundleDevelopmentRegion = en`；界面 `Locale` 由 `effectiveCode` 推出（`L10n.systemLocale`），避免「文案中文 + 系统控件英文」的混排。
 - 启动性能可观测：`LaunchMetrics` 在装配时记起点，`RootView.onAppear` 记首帧、列表首次成功加载记首屏；`GraphQLTransport` 与图片解码各自打 signpost（subsystem `com.gtx2090ti.stashgo.native`，category `network` / `image` / `launch`），Instruments 里直接过滤。
 - 复数与日期用 `FormatStyle`，不要手写 `"N 岁"` 的拼接：`age.formatted(.number)` + 本地化模板。
 - 语言切换后根视图重建（`id(Locale)`），与 Flutter 版 `ValueKey('root-...')` 的做法等价。

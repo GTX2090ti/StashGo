@@ -132,6 +132,38 @@ jobs:
           echo "$entries" | grep -qx "Payload/$APP_NAME.app/$APP_NAME"
           echo "OK: Payload/$APP_NAME.app"
 
+      - name: 校验本地化声明（默认中文）
+        # 回归点：v0.1.0 的 IPA 里只有 en / ja 的 lproj，iOS 把 App 语言解析成
+        # 开发区域 en，中文设备也显示英文。这里盯住 Info.plist 的语言声明，
+        # 并打印包内 lproj 便于人工核对。
+        env:
+          IPA: ${{ steps.package.outputs.ipa }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          unzip -q "$IPA" "Payload/$APP_NAME.app/Info.plist" -d "$tmp"
+          plist="$tmp/Payload/$APP_NAME.app/Info.plist"
+
+          region="$(plutil -extract CFBundleDevelopmentRegion raw -o - "$plist")"
+          echo "CFBundleDevelopmentRegion: $region"
+          if [ "$region" != "en" ]; then
+            echo "::error::兜底开发区域应为 en（中文设备靠 CFBundleLocalizations 命中 zh-Hans）"
+            exit 1
+          fi
+
+          localizations="$(plutil -extract CFBundleLocalizations json -o - "$plist")"
+          echo "CFBundleLocalizations: $localizations"
+          for lang in zh-Hans en ja; do
+            if ! echo "$localizations" | grep -q "\"$lang\""; then
+              echo "::error::CFBundleLocalizations 缺少 $lang"
+              exit 1
+            fi
+          done
+
+          echo "包内 lproj："
+          unzip -Z1 "$IPA" | awk -F/ '$3 ~ /\.lproj$/ { print $3 }' | sort -u
+          echo "提示：catalog 的源语言 zh-Hans 可能不落成 .lproj；界面文案走 L10n 字典，不依赖它。"
+
       - name: 上传 artifact
         if: always() && steps.package.outputs.ipa != ''
         uses: actions/upload-artifact@v4

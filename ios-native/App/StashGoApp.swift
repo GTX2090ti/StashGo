@@ -60,8 +60,10 @@ struct RootView: View {
         // 外观与语言都在这里落地：RootView 是 WindowGroup 根视图，
         // 观察 `SettingsStore` 可靠；换语言时 `.id` 重建整棵内容树
         // （与 Flutter 的 `ValueKey('root-…')` 同义），系统控件跟随 locale。
+        // `system` 用 `L10n.systemLocale`（与文案同一套解析），不用
+        // `Locale.autoupdatingCurrent`——后者是 bundle 解析出的语言。
         .preferredColorScheme(settings.appearance.colorScheme)
-        .environment(\.locale, settings.language.locale ?? Locale.autoupdatingCurrent)
+        .environment(\.locale, settings.language.locale ?? L10n.systemLocale)
         .id(settings.language)
     }
 

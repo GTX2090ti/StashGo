@@ -43,6 +43,17 @@ targets:
         CFBundleDisplayName: StashGo
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # 本地化：catalog 的源语言是 zh-Hans，但 xcstringstool 不会为「没有显式
+        # 条目」的源语言落一份 zh-Hans.lproj（v0.1.0 的 IPA 里只有 en / ja），
+        # iOS 于是把 App 语言解析成开发区域 en，中文设备也显示英文。
+        # 这里显式声明语言集合，让系统（以及后续的 String(localized:) 与
+        # 系统控件）知道中文是支持的；兜底区域保留 en，与 `L10n.effectiveCode`
+        # 对非中 / 日设备回落英文的策略一致。
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations:
+          - zh-Hans
+          - en
+          - ja
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

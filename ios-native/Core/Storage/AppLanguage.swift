@@ -20,7 +20,7 @@ enum AppLanguage: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// `nil` 表示跟随系统，交给 SwiftUI 按设备语言解析。
+    /// `nil` 表示跟随系统，交给 `L10n.systemLocale` 解析。
     var locale: Locale? {
         switch self {
         case .system: return nil

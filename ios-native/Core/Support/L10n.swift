@@ -10,11 +10,28 @@ enum L10n {
     /// 实际收录的文案条数（测试用来对齐 Flutter 的 695 条）。
     static let stringCount = 758
 
-    /// 偏好 → 实际生效的语言代码。`system` 时按设备语言，非中 / 日回落英文
-    /// （与 Flutter 的 `effectiveCode` 一致）。
+    /// 设备语言代码，`system` 偏好的判定依据。
+    ///
+    /// 刻意**不用** `Locale.current`：它取的是「App 已解析」的 locale——语言部分
+    /// 是用户偏好 ∩ bundle 支持的本地化。v0.1.0 的 bundle 里只有 `en.lproj` /
+    /// `ja.lproj`（catalog 的源语言 zh-Hans 没落成 .lproj），中文设备会被解析成
+    /// `en`，于是 `effectiveCode(.system)` 返回 "en"，整个界面退回英文。
+    /// `Locale.preferredLanguages` 是设备自己的偏好列表，与包内资源无关，
+    /// 与 Flutter 的 `PlatformDispatcher.instance.locale` 同语义。
+    static let deviceLanguageCode: String = {
+        if let first = Locale.preferredLanguages.first, !first.isEmpty {
+            return first
+        }
+        return Locale.current.language.languageCode?.identifier ?? "en"
+    }()
+
+    /// 偏好 → 实际生效的语言代码。
+    ///
+    /// `system` 时按设备语言：中文（含 `zh-Hant`）→ 中文、日文 → 日文；
+    /// 其余语言（英 / 法 / 德…）一并回落英文，与 Flutter 的 `effectiveCode` 一致。
     static func effectiveCode(
         _ preference: AppLanguage,
-        deviceLanguageCode: String = Locale.current.language.languageCode?.identifier ?? "en"
+        deviceLanguageCode: String = L10n.deviceLanguageCode
     ) -> String {
         switch preference {
         case .zh: return "zh"
@@ -27,6 +44,22 @@ enum L10n {
             return "en"
         }
     }
+
+    /// 生效语言代码 → 界面 `Locale`（系统控件、日期与数字格式用）。
+    static func locale(forCode code: String) -> Locale {
+        switch code {
+        case "zh": return Locale(identifier: "zh-Hans-CN")
+        case "ja": return Locale(identifier: "ja-JP")
+        default: return Locale(identifier: "en-US")
+        }
+    }
+
+    /// `system` 偏好的界面 `Locale`。
+    ///
+    /// 与文案走同一套解析，而不是 `Locale.autoupdatingCurrent`：后者是 bundle
+    /// 解析出来的语言，包内缺少 zh-Hans 时就停在英文，会出现「文案中文 +
+    /// 系统控件英文」的混排。
+    static var systemLocale: Locale { locale(forCode: effectiveCode(.system)) }
 
     static func t(_ source: String, _ preference: AppLanguage) -> String {
         switch effectiveCode(preference) {

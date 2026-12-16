@@ -30,7 +30,7 @@
 | 密钥 | Keychain（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`） | 对齐 Flutter 版 `first_unlock_this_device` 语义 |
 | 生物识别 | `LocalAuthentication` | 面容优先，指纹回退 |
 | 图片 | `URLCache` + 自建 LRU（上限 200 MB）+ 降采样 | 对齐 Flutter 版的图片缓存策略 |
-| 本地化 | String Catalog（`.xcstrings`） | Flutter 侧 695 条文案、3 种语言 |
+| 本地化 | String Catalog（`.xcstrings`）+ `L10n` 运行期查表 | Flutter 侧 695 条文案、3 种语言；默认「跟随系统」：中文（含繁体）→ 中文、日文 → 日文、其他 → 英文 |
 | 工程 | XcodeGen（`project.yml`） | 工程文件可审、可 diff，避免 `.xcodeproj` 手改冲突 |
 | 测试 | Swift Testing | 数据层用协议注入 mock |
 
@@ -335,7 +335,7 @@ M6 的隐私与语言交互对照：
 | 回前台策略 | 只有真正进后台才重置，inactive 不重复验证 | 同（仅 `.background` 重置会话标记） |
 | 手动锁定 | `resetUnlocked()` | 设置 → 隐私 →「立即锁定」，清标记后根视图立刻补锁屏 |
 | 外观 | 浅色 / 深色 / 跟随系统 | 同；`preferredColorScheme` 已在 M1 接通 |
-| 语言 | 系统 / 中文 / 英文 / 日文，即时重建 | 同；`.id(语言)` 重建 + `locale` 注入 + `L10n` 查表 |
+| 语言 | 系统 / 中文 / 英文 / 日文，即时重建 | 同；`.id(语言)` 重建 + `locale` 注入 + `L10n` 查表；初值「跟随系统」，中文设备解析为中文 |
 | 网络日志 | 500 条环形、复制全部、清空 | 同；actor 写、页面 1.5 秒轮询快照，条目实时出现 |
 
 M6 与 Flutter 的有意差异：
@@ -344,6 +344,8 @@ M6 与 Flutter 的有意差异：
 2. **日志字段**：原生 `NetLog.Entry` 本来就没有 category / title，导出格式为「时间 [级别] 方法 URL · HTTP · 耗时 · 消息」，与 Flutter 的字段顺序不同但信息等价。
 3. **生物锁开关**：设备不支持生物识别时，原生版允许把手上的开关关掉（只禁止再打开），Flutter 是整行禁用。
 4. **两侧独立测速**：诊断页只显示当前生效地址的实测延迟；LAN / WAN 各自探测 Flutter 版也没有，原生版不造这个能力。
+
+**默认语言（v0.1.0 回归修复）**：偏好初值是 `system`，判定用**设备偏好语言列表**（`Locale.preferredLanguages.first`），而不是 `Locale.current`。后者是 iOS 按包内 lproj 解析出的「App 语言」：包内只有 `en` / `ja` 时，中文设备会被解析成开发区域 `en`，界面整体退回英文（v0.1.0 的实际问题）。规则与 Flutter 的 `effectiveCode` 一致：`zh*`（含 `zh-Hant`）→ 中文原文、`ja*` → 日文、其余语言（英 / 法 / 德…）→ 英文。`project.yml` 的 `Info.plist` 显式声明 `CFBundleLocalizations = [zh-Hans, en, ja]`、`CFBundleDevelopmentRegion = en`（兜底区域保持英文，与回落策略一致）；界面 `Locale` 也由 `effectiveCode` 推出（`L10n.systemLocale`），避免「文案中文 + 系统控件英文」。
 
 M6 验收（真机，逐条对照 Flutter 版）：
 
@@ -355,7 +357,8 @@ M6 验收（真机，逐条对照 Flutter 版）：
 6. 设备没有可用的面容 / 指纹时，锁屏页给出说明与「关闭保护并进入」（二次确认后进主界面且开关已关）；
 7. 外观三档切换即时生效；深色模式下设置、列表、锁屏都正常；
 8. 语言切到 English / 日本語：标签页、设置、锁屏、日志、诊断的已收录文案立即变化，未收录的仍为中文；
-9. 设置 → 排查 → 网络日志能看到刚才请求的条目，复制全部得到可读文本，清空后列表为空。
+9. 设置 → 排查 → 网络日志能看到刚才请求的条目，复制全部得到可读文本，清空后列表为空；
+10. 中文设备全新安装、不动语言设置，首屏即为中文；把系统语言切成英文再重开，首屏为英文（`system` 的两种解析都必须走通）。
 
 ## M7 已落地的文件（文案全量 / 无障碍 / 性能）
 
@@ -430,6 +433,19 @@ xcodebuild test \
 ```
 
 - 只编译不测：`xcodebuild -project StashGo.xcodeproj -scheme StashGo -destination 'generic/platform=iOS' build`
+
+- 本地化检查（默认中文的回归点，路径按实际产物替换）：
+
+```bash
+app=/path/to/StashGo.app
+plutil -extract CFBundleLocalizations json -o - "$app/Info.plist"   # 期望 ["zh-Hans","en","ja"]
+plutil -extract CFBundleDevelopmentRegion raw -o - "$app/Info.plist" # 期望 en（兜底区域）
+ls "$app" | grep lproj                                              # 期望 en.lproj / ja.lproj
+```
+
+`zh-Hans.lproj` 可能不会出现在产物里：catalog 的源语言条目就是中文原文，xcstringstool 不为它落 `.strings`，而界面文案走 `L10n` 字典、系统控件靠 `CFBundleLocalizations`，都不依赖这个目录。真要让它落盘，得在 `Localizable.xcstrings` 里给 zh-Hans 加显式条目（758 条，暂不做）。
+
+CI（`.github/workflows/ios-native-ipa.yml`）在打包后有一道「校验本地化声明（默认中文）」：断言 `CFBundleLocalizations` 含 `zh-Hans / en / ja`、开发区域为 `en`，并打印包内 lproj 列表。
 
 ### Codemagic 云端编译（模拟器，未签名）
 
