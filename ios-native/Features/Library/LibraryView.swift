@@ -32,7 +32,15 @@ struct LibraryView: View {
             .navigationTitle("资料库")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: LibraryRoute.self) { route in
-                destination(route)
+                LibraryRouteView(
+                    route: route,
+                    openScene: openScene,
+                    openTag: openTag,
+                    openPerformer: openPerformer,
+                    openStudio: openStudio,
+                    onDetailChanged: detailChanged,
+                    onEditSaved: { markDirty($0) }
+                )
             }
             .task { await prepareModels() }
         }
@@ -76,71 +84,6 @@ struct LibraryView: View {
         }
     }
 
-    // MARK: - 路由
-
-    @ViewBuilder
-    private func destination(_ route: LibraryRoute) -> some View {
-        switch route {
-        case .scene(let id):
-            SceneDetailView(sceneID: id)
-        case .tag(let id):
-            TagDetailView(tagID: id, openScene: openScene)
-        case .performer(let id):
-            PerformerDetailView(
-                performerID: id,
-                onChanged: {
-                    markDirty(.performers)
-                    invalidateCaches()
-                },
-                openScene: openScene,
-                openTag: openTag
-            )
-        case .performerCreate:
-            PerformerEditView(performerID: nil) {
-                markDirty(.performers)
-            }
-        case .performerEdit(let id):
-            PerformerEditView(performerID: id) {
-                markDirty(.performers)
-            }
-        case .performerMerge(let id, let name):
-            PerformerMergeView(targetID: id, targetName: name) {
-                markDirty(.performers)
-            }
-        case .studio(let id):
-            StudioDetailView(
-                studioID: id,
-                onChanged: {
-                    markDirty(.studios)
-                    invalidateCaches()
-                },
-                openScene: openScene
-            )
-        case .studioCreate:
-            StudioEditView(studioID: nil) {
-                markDirty(.studios)
-            }
-        case .studioEdit(let id):
-            StudioEditView(studioID: id) {
-                markDirty(.studios)
-            }
-        case .group(let id):
-            GroupDetailView(
-                groupID: id,
-                openScene: openScene,
-                openTag: openTag
-            )
-        case .groupCreate:
-            GroupEditView(group: nil) {
-                markDirty(.groups)
-            }
-        case .groupEdit(let group):
-            GroupEditView(group: group) {
-                markDirty(.groups)
-            }
-        }
-    }
-
     // MARK: - 动作
 
     private func openScene(_ id: String) {
@@ -149,6 +92,20 @@ struct LibraryView: View {
 
     private func openTag(_ id: String) {
         path.append(.tag(id))
+    }
+
+    private func openPerformer(_ id: String) {
+        path.append(.performer(id))
+    }
+
+    private func openStudio(_ id: String) {
+        path.append(.studio(id))
+    }
+
+    /// 详情页写回（改名 / 合并 / 删除）：对应子页标脏，筛选与搜索缓存一并失效。
+    private func detailChanged(_ target: LibraryTab) {
+        markDirty(target)
+        invalidateCaches()
     }
 
     private func markDirty(_ target: LibraryTab) {
@@ -261,4 +218,64 @@ enum LibraryRoute: Hashable {
     case studioEdit(String)
     case groupCreate
     case groupEdit(SceneGroup)
+}
+
+/// 资料库路由的目标视图：资料库页与短片页共用一份映射。
+///
+/// 短片详情里的演员 / 工作室 / 标签，以及这些详情页内部的编辑 / 合并 / 上下级，
+/// 都用 `LibraryRoute` 的值推栈；两个栈各自注册 `navigationDestination`，
+/// 避免短片页出现点不动的二级入口，也避免映射在两处漂移。
+struct LibraryRouteView: View {
+    let route: LibraryRoute
+    var openScene: (String) -> Void = { _ in }
+    var openTag: (String) -> Void = { _ in }
+    var openPerformer: (String) -> Void = { _ in }
+    var openStudio: (String) -> Void = { _ in }
+    /// 详情页写回（改名 / 合并 / 删除）。
+    var onDetailChanged: (LibraryTab) -> Void = { _ in }
+    /// 新建 / 编辑 / 合并保存：只标记脏，不动筛选缓存。
+    var onEditSaved: (LibraryTab) -> Void = { _ in }
+
+    var body: some View {
+        switch route {
+        case .scene(let id):
+            SceneDetailView(
+                sceneID: id,
+                openPerformer: openPerformer,
+                openStudio: openStudio,
+                openTag: openTag
+            )
+        case .tag(let id):
+            TagDetailView(tagID: id, openScene: openScene)
+        case .performer(let id):
+            PerformerDetailView(
+                performerID: id,
+                onChanged: { onDetailChanged(.performers) },
+                openScene: openScene,
+                openTag: openTag
+            )
+        case .performerCreate:
+            PerformerEditView(performerID: nil) { onEditSaved(.performers) }
+        case .performerEdit(let id):
+            PerformerEditView(performerID: id) { onEditSaved(.performers) }
+        case .performerMerge(let id, let name):
+            PerformerMergeView(targetID: id, targetName: name) { onEditSaved(.performers) }
+        case .studio(let id):
+            StudioDetailView(
+                studioID: id,
+                onChanged: { onDetailChanged(.studios) },
+                openScene: openScene
+            )
+        case .studioCreate:
+            StudioEditView(studioID: nil) { onEditSaved(.studios) }
+        case .studioEdit(let id):
+            StudioEditView(studioID: id) { onEditSaved(.studios) }
+        case .group(let id):
+            GroupDetailView(groupID: id, openScene: openScene, openTag: openTag)
+        case .groupCreate:
+            GroupEditView(group: nil) { onEditSaved(.groups) }
+        case .groupEdit(let group):
+            GroupEditView(group: group) { onEditSaved(.groups) }
+        }
+    }
 }

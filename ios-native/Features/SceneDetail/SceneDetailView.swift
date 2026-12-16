@@ -3,9 +3,13 @@ import UIKit
 
 /// 短片详情：封面、基本信息、工作室、演员、链接、文件、标签、简介。
 /// 操作（编辑 / 削刮 / 生成封面 / 合并）都在标题下的按钮行，工具栏不放入口；简介默认折叠。
+/// 工作室 / 演员 / 标签可点进对应详情，跳转由宿主栈决定（资料库页与短片页共用资料库路由）。
 struct SceneDetailView: View {
     let sceneID: String
     var onChanged: () -> Void = {}
+    var openPerformer: (String) -> Void = { _ in }
+    var openStudio: (String) -> Void = { _ in }
+    var openTag: (String) -> Void = { _ in }
 
     @Environment(AppSession.self) private var session
     @Environment(SettingsStore.self) private var settings
@@ -153,9 +157,16 @@ struct SceneDetailView: View {
 
                     if let studio = scene.studio, !studio.name.isEmpty {
                         SectionTitle("工作室")
-                        Text(studio.name)
-                            .font(.subheadline)
-                            .foregroundStyle(.tint)
+                        Button {
+                            openStudio(studio.id)
+                        } label: {
+                            Text(studio.name)
+                                .underline()
+                                .font(.subheadline)
+                                .foregroundStyle(.tint)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("打开工作室详情")
                     }
 
                     if !scene.performers.isEmpty {
@@ -170,7 +181,9 @@ struct SceneDetailView: View {
                                 TapChip(
                                     label: age.isEmpty ? performer.name : "\(performer.name) · \(age)",
                                     kind: .performer
-                                ) {}
+                                ) {
+                                    openPerformer(performer.id)
+                                }
                             }
                         }
                     }
@@ -202,7 +215,7 @@ struct SceneDetailView: View {
                         ))
                         FlowLayout(spacing: 8) {
                             ForEach(scene.tags) { tag in
-                                TapChip(label: tag.name) {}
+                                TapChip(label: tag.name) { openTag(tag.id) }
                             }
                         }
                     }

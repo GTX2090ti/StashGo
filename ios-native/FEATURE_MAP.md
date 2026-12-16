@@ -132,7 +132,7 @@
 | `login_page.dart` | `Features/Login` | 地址 + API Key 登录、测试连接 | P0 |
 | `scene_list_page.dart` | `Features/SceneList` | 双排横版卡片、无限滚动、多选批量 | P0 |
 | `scene_filter_sheet.dart` | `Features/SceneList/FilterSheet` | 筛选面板（多选 + 搜索） | P0 |
-| `scene_detail_page.dart` | `Features/SceneDetail` | 封面、信息、文件区、操作入口 | P0 |
+| `scene_detail_page.dart` | `Features/SceneDetail` | 封面、信息、文件区、操作入口；工作室 / 演员 / 标签点进对应详情 | P0 |
 | `scene_edit_page.dart` | `Features/SceneEdit` | 编辑（只提交差异） | P0 |
 | `settings_page.dart` | `Features/Settings` | 外观 / 语言 / 安全模式 / 生物锁 / 关于 | P0 |
 | `server_settings_page.dart` | `Features/Settings/Server` | 多档案、内网 / 外网地址、测试连接 | P0 |
@@ -211,6 +211,7 @@
 - [ ] 合并搜索（标题 + 演员 + 标签 + 工作室）结果与 Flutter 版一致，页码总数与 Flutter 版相同
 - [ ] 筛选面板多选后列表即时刷新，筛选条件可清空
 - [ ] 详情页封面不裁切，文件区路径可复制，多文件能设默认
+- [ ] 短片详情的工作室 / 演员 / 标签点进对应详情；演员 / 工作室详情里的编辑 / 合并等二级入口仍可继续深入
 - [ ] 编辑只提交改动字段；清空某字段后服务端真的变空
 - [ ] 多选批量收藏 / 评分 / 标签后，切到 Web UI 复核结果一致
 - [ ] 背景切到多任务界面时看不到缩略图内容（安全模式开启时）

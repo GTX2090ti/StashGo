@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// 短片列表的所有导航目标（详情 → 编辑仍在同一个栈里，便于返回保持位置）。
+/// 栈用 `NavigationPath`：详情里的演员 / 工作室 / 标签走资料库路由，两种值共存一条栈。
 enum SceneRoute: Hashable {
     case detail(String)
     case edit(String)
@@ -16,7 +17,7 @@ struct SceneListView: View {
     @Environment(AppSession.self) private var session
     @Environment(SettingsStore.self) private var settings
     @State private var model: SceneListModel?
-    @State private var path: [SceneRoute] = []
+    @State private var path = NavigationPath()
     @State private var topSceneID: String?
     @State private var showFilter = false
     @State private var showTasks = false
@@ -66,7 +67,7 @@ struct SceneListView: View {
                 ScrollView {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                         ForEach(model.items) { scene in
-                            card(for: scene, model: model, path: $path)
+                            card(for: scene, model: model)
                                 .onAppear { model.prefetchIfNeeded(current: scene) }
                         }
                     }
@@ -156,14 +157,31 @@ struct SceneListView: View {
             .navigationDestination(for: SceneRoute.self) { route in
                 switch route {
                 case .detail(let id):
-                    SceneDetailView(sceneID: id) {
-                        model.markDirty()
-                    }
+                    SceneDetailView(
+                        sceneID: id,
+                        onChanged: { model.markDirty() },
+                        openPerformer: openPerformer,
+                        openStudio: openStudio,
+                        openTag: openTag
+                    )
                 case .edit(let id):
                     SceneEditView(sceneID: id) {
                         model.markDirty()
                     }
                 }
+            }
+            // 短片详情里的演员 / 工作室 / 标签，以及这些详情页内部的编辑 / 合并 / 上下级，
+            // 与资料库页共用同一套强类型映射；详情页写回后标记短片列表待刷新。
+            .navigationDestination(for: LibraryRoute.self) { route in
+                LibraryRouteView(
+                    route: route,
+                    openScene: { path.append(SceneRoute.detail($0)) },
+                    openTag: openTag,
+                    openPerformer: openPerformer,
+                    openStudio: openStudio,
+                    onDetailChanged: { _ in model.markDirty() },
+                    onEditSaved: { _ in model.markDirty() }
+                )
             }
             .sheet(isPresented: $showFilter) {
                 SceneFilterView(initial: model.filter) { newFilter in
@@ -195,8 +213,7 @@ struct SceneListView: View {
     @ViewBuilder
     private func card(
         for scene: Scene,
-        model: SceneListModel,
-        path: Binding<[SceneRoute]>
+        model: SceneListModel
     ) -> some View {
         SceneCardView(
             scene: scene,
@@ -206,9 +223,24 @@ struct SceneListView: View {
             if model.isSelecting {
                 model.toggleSelection(scene.id)
             } else {
-                path.wrappedValue.append(.detail(scene.id))
+                path.append(SceneRoute.detail(scene.id))
             }
         }
+    }
+
+    // MARK: - 路由
+
+    /// 详情里的实体跳转与资料库页共用 `LibraryRoute`，这里只管往本栈推。
+    private func openPerformer(_ id: String) {
+        path.append(LibraryRoute.performer(id))
+    }
+
+    private func openStudio(_ id: String) {
+        path.append(LibraryRoute.studio(id))
+    }
+
+    private func openTag(_ id: String) {
+        path.append(LibraryRoute.tag(id))
     }
 
     // MARK: - 批量条
